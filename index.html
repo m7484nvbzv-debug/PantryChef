@@ -1,0 +1,2519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PantryChef | Smart Recipe Sourcing & Ingredient Matcher</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Plus Jakarta Sans, Inter & Noto Sans TC -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'Noto Sans TC', 'sans-serif'],
+                    },
+                    colors: {
+                        cream: {
+                            50: '#FDFBF7',
+                            100: '#F7F3EB',
+                            200: '#EDE5D5',
+                        },
+                        herb: {
+                            50: '#F2F7F4',
+                            100: '#E1EDE6',
+                            500: '#3A7D5C',
+                            600: '#2E664A',
+                            700: '#234F39',
+                        },
+                        terracotta: {
+                            50: '#FDF5F2',
+                            100: '#FAE6DF',
+                            500: '#D96B43',
+                            600: '#C25630',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #FDFBF7;
+            color: #1F2937;
+            overflow-x: hidden;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #F7F3EB;
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #D1C7B7;
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #B5A895;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-herb-100 selection:text-herb-700">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-cream-50/90 backdrop-blur-md border-b border-cream-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <!-- Brand Logo -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-xl bg-herb-600 text-white flex items-center justify-center shadow-sm">
+                    <i data-lucide="chef-hat" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="font-display font-extrabold text-xl tracking-tight text-gray-900 leading-none">
+                        Pantry<span class="text-herb-600">Chef</span>
+                    </h1>
+                    <p class="text-[11px] font-medium text-gray-500 mt-0.5" data-i18n="tagline">Smart Recipe Sourcing & Matcher</p>
+                </div>
+            </div>
+
+            <!-- Header Actions -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- View Switcher Tabs (Discover vs Cooked & Edited) -->
+                <nav class="inline-flex items-center bg-cream-100 p-1 rounded-xl border border-cream-200" aria-label="Main views">
+                    <button onclick="switchMainView('discover')" id="nav-tab-discover" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-white text-herb-700 shadow-xs">
+                        <i data-lucide="compass" class="w-4 h-4"></i>
+                        <span data-i18n="navDiscover">Discover</span>
+                    </button>
+                    <button onclick="switchMainView('cookbook')" id="nav-tab-cookbook" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-gray-600 hover:text-gray-900">
+                        <i data-lucide="book-check" class="w-4 h-4 text-herb-600"></i>
+                        <span data-i18n="navCookbook">Cooked & Edited</span>
+                        <span id="cooked-badge" class="inline-flex items-center justify-center px-1.5 py-0.5 text-[11px] font-bold leading-none text-white bg-herb-600 rounded-full">0</span>
+                    </button>
+                </nav>
+
+                <!-- Shopping List Trigger -->
+                <button onclick="toggleShoppingDrawer()" class="relative inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-cream-200 hover:border-herb-500 text-gray-700 hover:text-herb-700 font-medium text-sm transition-all shadow-sm">
+                    <i data-lucide="shopping-basket" class="w-4 h-4 text-terracotta-500"></i>
+                    <span class="hidden sm:inline" data-i18n="shoppingListBtn">Shopping List</span>
+                    <span id="shopping-badge" class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold leading-none text-white bg-terracotta-500 rounded-full">0</span>
+                </button>
+
+                <!-- Bilingual Toggle (EN / 繁中) -->
+                <button onclick="toggleLanguage()" id="lang-toggle-btn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cream-100 hover:bg-cream-200 text-gray-800 font-semibold text-xs sm:text-sm transition-colors">
+                    <i data-lucide="languages" class="w-4 h-4 text-herb-600"></i>
+                    <span id="lang-label">繁體中文</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Layout: Discover View -->
+    <main id="discover-view" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+        
+        <!-- Hero Search & Online Recipe Sourcing Bar -->
+        <section class="mb-8 bg-gradient-to-br from-herb-700 via-herb-600 to-herb-500 rounded-3xl p-6 sm:p-8 text-white shadow-lg relative overflow-hidden">
+            <div class="absolute -right-12 -top-12 w-56 h-56 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+            <div class="absolute -left-12 -bottom-12 w-48 h-48 bg-terracotta-500/20 rounded-full blur-2xl pointer-events-none"></div>
+
+            <div class="relative z-10 max-w-3xl">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-sm text-xs font-semibold tracking-wide uppercase mb-3">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-300"></i>
+                    <span data-i18n="aiBadge">AI-Powered Culinary Sourcing</span>
+                </span>
+                <h2 class="font-display text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight mb-2" data-i18n="heroTitle">
+                    Cook smarter with what's already in your kitchen.
+                </h2>
+                <p class="text-herb-50 text-sm sm:text-base mb-6 max-w-2xl" data-i18n="heroSubtitle">
+                    Add your available ingredients below to discover high-match recipes, or search online for any dish or cuisine worldwide.
+                </p>
+
+                <!-- Direct Online Recipe Search Form -->
+                <div class="space-y-3">
+                    <!-- Source Mode Switcher (Dish Search vs Video/Web/Shorts Link) -->
+                    <div class="inline-flex items-center gap-1.5 p-1 rounded-2xl bg-black/20 backdrop-blur-sm">
+                        <button type="button" onclick="setSourceMode('search')" id="mode-btn-search" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-herb-700 shadow-xs transition-all flex items-center gap-1.5">
+                            <i data-lucide="search" class="w-3.5 h-3.5"></i>
+                            <span data-i18n="modeSearchTab">Search Dish</span>
+                        </button>
+                        <button type="button" onclick="setSourceMode('link')" id="mode-btn-link" class="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white/85 hover:text-white transition-all flex items-center gap-1.5">
+                            <i data-lucide="link-2" class="w-3.5 h-3.5 text-amber-300"></i>
+                            <span data-i18n="modeLinkTab">Paste Video / Web / Shorts Link</span>
+                        </button>
+                    </div>
+
+                    <!-- Form 1: Standard Dish Keyword Search -->
+                    <form id="dish-search-form" onsubmit="handleDirectSearch(event)" class="flex flex-col sm:flex-row gap-2.5">
+                        <div class="relative flex-1">
+                            <i data-lucide="globe" class="w-5 h-5 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                            <input 
+                                type="text" 
+                                id="online-search-input" 
+                                data-i18n-placeholder="searchPlaceholder"
+                                placeholder="Source recipes online (e.g., 'Teriyaki Chicken', 'Carbonara', '三杯雞')..." 
+                                class="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white text-gray-900 placeholder-gray-400 text-sm sm:text-base font-medium focus:outline-none focus:ring-4 focus:ring-amber-300/40 shadow-sm"
+                            >
+                        </div>
+                        <button type="submit" class="px-6 py-3.5 rounded-2xl bg-terracotta-500 hover:bg-terracotta-600 active:scale-[0.99] text-white font-bold text-sm sm:text-base transition-all shadow-md flex items-center justify-center gap-2 whitespace-nowrap">
+                            <i data-lucide="search" class="w-4 h-4"></i>
+                            <span data-i18n="sourceBtn">Source Online</span>
+                        </button>
+                    </form>
+
+                    <!-- Form 2: Paste Video / Shorts / Web Recipe Link -->
+                    <form id="link-extract-form" onsubmit="handleLinkExtract(event)" class="hidden space-y-2.5">
+                        <div class="flex flex-col sm:flex-row gap-2.5">
+                            <div class="relative flex-1">
+                                <i data-lucide="youtube" class="w-5 h-5 text-rose-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                                <input 
+                                    type="url" 
+                                    id="recipe-link-input" 
+                                    required
+                                    data-i18n-placeholder="linkPlaceholder"
+                                    placeholder="Paste YouTube, Shorts, Reels, TikTok, or Recipe Blog URL..." 
+                                    class="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white text-gray-900 placeholder-gray-400 text-sm sm:text-base font-medium focus:outline-none focus:ring-4 focus:ring-amber-300/40 shadow-sm"
+                                >
+                            </div>
+                            <button type="submit" id="extract-link-btn" class="px-6 py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 active:scale-[0.99] text-gray-900 font-extrabold text-sm sm:text-base transition-all shadow-md flex items-center justify-center gap-2 whitespace-nowrap">
+                                <i data-lucide="file-text" class="w-4 h-4"></i>
+                                <span data-i18n="extractLinkBtn">Turn Link into Written Recipe</span>
+                            </button>
+                        </div>
+                        <input 
+                            type="text" 
+                            id="recipe-link-notes" 
+                            data-i18n-placeholder="linkNotesPlaceholder"
+                            placeholder="Optional: Paste video caption/transcript or dish name if link is private..." 
+                            class="w-full px-4 py-2.5 rounded-xl bg-white/15 border border-white/25 text-white placeholder-herb-100/80 text-xs sm:text-sm focus:outline-none focus:bg-white/20"
+                        >
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- Two-Column Workspace: Pantry Sidebar + Recipe Results -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- Left Column: My Pantry & Preferences (4 cols on lg) -->
+            <aside class="lg:col-span-4 space-y-6 lg:sticky lg:top-24">
+                
+                <!-- Pantry Box -->
+                <div class="bg-white rounded-3xl p-5 sm:p-6 border border-cream-200 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-2">
+                            <div class="w-8 h-8 rounded-lg bg-terracotta-50 text-terracotta-600 flex items-center justify-center">
+                                <i data-lucide="refrigerator" class="w-4 h-4"></i>
+                            </div>
+                            <h3 class="font-display font-bold text-lg text-gray-900" data-i18n="myPantry">My Pantry</h3>
+                        </div>
+                        <button onclick="clearPantry()" id="clear-pantry-btn" class="text-xs font-semibold text-gray-400 hover:text-terracotta-600 transition-colors hidden" data-i18n="clearAll">
+                            Clear all
+                        </button>
+                    </div>
+
+                    <!-- Add Ingredient Input with Autocomplete Datalist -->
+                    <form onsubmit="handleAddIngredient(event)" class="relative mb-4">
+                        <input 
+                            type="text" 
+                            id="ingredient-input" 
+                            list="ingredient-suggestions"
+                            data-i18n-placeholder="addIngredientPlaceholder"
+                            placeholder="Add ingredient (e.g., Eggs, Garlic)..." 
+                            class="w-full pl-4 pr-12 py-3 rounded-xl bg-cream-50 border border-cream-200 focus:border-herb-500 focus:bg-white focus:outline-none text-sm font-medium transition-all"
+                            autocomplete="off"
+                        >
+                        <datalist id="ingredient-suggestions"></datalist>
+                        <button type="submit" aria-label="Add Ingredient" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg bg-herb-600 hover:bg-herb-700 text-white flex items-center justify-center transition-colors">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                        </button>
+                    </form>
+
+                    <!-- Active Pantry Chips -->
+                    <div class="mb-5">
+                        <div class="flex items-center justify-between text-xs font-semibold text-gray-500 mb-2">
+                            <span data-i18n="selectedIngredients">Available Ingredients</span>
+                            <span id="pantry-count" class="text-herb-600">0</span>
+                        </div>
+                        <div id="active-pantry-list" class="flex flex-wrap gap-2 min-h-[44px] p-3 rounded-2xl bg-cream-50/70 border border-dashed border-cream-200">
+                            <!-- Populated via JS -->
+                        </div>
+                    </div>
+
+                    <!-- Quick-Add Pantry Staples -->
+                    <div>
+                        <p class="text-xs font-semibold text-gray-500 mb-2.5 flex items-center gap-1">
+                            <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500"></i>
+                            <span data-i18n="quickAddStaples">Quick-Add Common Staples</span>
+                        </p>
+                        <div id="quick-staples-container" class="flex flex-wrap gap-1.5">
+                            <!-- Populated via JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filters & AI Generation Card -->
+                <div class="bg-white rounded-3xl p-5 sm:p-6 border border-cream-200 shadow-sm space-y-4">
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-lg bg-herb-50 text-herb-600 flex items-center justify-center">
+                            <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                        </div>
+                        <h3 class="font-display font-bold text-lg text-gray-900" data-i18n="preferences">Preferences & Filters</h3>
+                    </div>
+
+                    <!-- Dietary Preference -->
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1.5" data-i18n="dietaryLabel">Dietary Preference</label>
+                        <select id="diet-filter" onchange="applyLocalFilters()" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-200 text-sm font-medium text-gray-800 focus:outline-none focus:border-herb-500">
+                            <option value="None" data-i18n="dietNone">Any / No Restriction</option>
+                            <option value="Vegetarian" data-i18n="dietVeg">Vegetarian</option>
+                            <option value="Vegan" data-i18n="dietVegan">Vegan</option>
+                            <option value="Gluten-Free" data-i18n="dietGF">Gluten-Free</option>
+                            <option value="Keto" data-i18n="dietKeto">Keto / Low-Carb</option>
+                            <option value="Low-Calorie" data-i18n="dietLowCal">Low-Calorie (&lt;450 kcal)</option>
+                        </select>
+                    </div>
+
+                    <!-- Cuisine Type -->
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1.5" data-i18n="cuisineLabel">Cuisine Style</label>
+                        <select id="cuisine-filter" onchange="applyLocalFilters()" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-200 text-sm font-medium text-gray-800 focus:outline-none focus:border-herb-500">
+                            <option value="All" data-i18n="cuisineAll">All Cuisines</option>
+                            <option value="Asian" data-i18n="cuisineAsian">Asian / Chinese / Japanese</option>
+                            <option value="Italian" data-i18n="cuisineItalian">Italian & Mediterranean</option>
+                            <option value="Western" data-i18n="cuisineWestern">American & European</option>
+                            <option value="Mexican" data-i18n="cuisineMexican">Mexican & Latin</option>
+                        </select>
+                    </div>
+
+                    <!-- Max Cooking Time -->
+                    <div>
+                        <div class="flex justify-between text-xs font-semibold text-gray-600 mb-1.5">
+                            <span data-i18n="maxTimeLabel">Max Cooking Time</span>
+                            <span id="time-display" class="text-herb-600 font-bold">60 mins</span>
+                        </div>
+                        <input type="range" id="time-filter" min="15" max="90" step="15" value="60" oninput="updateTimeDisplay(this.value)" class="w-full accent-herb-600 cursor-pointer">
+                        <div class="flex justify-between text-[10px] text-gray-400 font-medium mt-0.5">
+                            <span>15m</span>
+                            <span>45m</span>
+                            <span>90m+</span>
+                        </div>
+                    </div>
+
+                    <!-- Primary AI Match Button -->
+                    <button onclick="generateAIRecipes()" id="ai-generate-btn" class="w-full py-3.5 px-4 rounded-2xl bg-herb-600 hover:bg-herb-700 active:scale-[0.99] text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2">
+                        <i data-lucide="sparkles" class="w-4 h-4 text-amber-300"></i>
+                        <span data-i18n="findBestRecipesBtn">AI Match Recipes from Pantry</span>
+                    </button>
+                </div>
+            </aside>
+
+            <!-- Right Column: Recipe Results Grid (8 cols on lg) -->
+            <section class="lg:col-span-8 space-y-5">
+                
+                <!-- Results Header & Status -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white px-5 py-4 rounded-2xl border border-cream-200 shadow-sm">
+                    <div>
+                        <h2 id="results-heading" class="font-display font-bold text-lg text-gray-900" data-i18n="recommendedTitle">
+                            Recommended Recipes For You
+                        </h2>
+                        <p id="results-subheading" class="text-xs text-gray-500 mt-0.5" data-i18n="recommendedSub">
+                            Sorted by highest pantry ingredient match percentage
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="source-indicator" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-herb-50 text-herb-700 text-xs font-semibold">
+                            <span class="w-2 h-2 rounded-full bg-herb-500"></span>
+                            <span id="recipe-count-label">6 Recipes</span>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Loading Skeleton State -->
+                <div id="loading-state" class="hidden grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-white rounded-3xl p-5 border border-cream-200 animate-pulse space-y-4">
+                        <div class="h-44 bg-cream-200 rounded-2xl"></div>
+                        <div class="h-5 bg-cream-200 rounded w-3/4"></div>
+                        <div class="h-4 bg-cream-100 rounded w-1/2"></div>
+                        <div class="flex gap-2 pt-2">
+                            <div class="h-8 bg-cream-100 rounded-xl w-20"></div>
+                            <div class="h-8 bg-cream-100 rounded-xl w-20"></div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-3xl p-5 border border-cream-200 animate-pulse space-y-4">
+                        <div class="h-44 bg-cream-200 rounded-2xl"></div>
+                        <div class="h-5 bg-cream-200 rounded w-2/3"></div>
+                        <div class="h-4 bg-cream-100 rounded w-1/2"></div>
+                        <div class="flex gap-2 pt-2">
+                            <div class="h-8 bg-cream-100 rounded-xl w-20"></div>
+                            <div class="h-8 bg-cream-100 rounded-xl w-20"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recipe Cards Grid -->
+                <div id="recipes-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Populated via JS -->
+                </div>
+
+                <!-- Empty State -->
+                <div id="empty-state" class="hidden bg-white rounded-3xl p-10 text-center border border-cream-200">
+                    <div class="w-16 h-16 rounded-2xl bg-cream-100 text-gray-400 flex items-center justify-center mx-auto mb-4">
+                        <i data-lucide="utensils-crossed" class="w-8 h-8"></i>
+                    </div>
+                    <h3 class="font-display font-bold text-lg text-gray-900 mb-1" data-i18n="noRecipesTitle">No matching recipes found</h3>
+                    <p class="text-sm text-gray-500 max-w-md mx-auto mb-5" data-i18n="noRecipesDesc">
+                        Try relaxing your time or dietary filters, or click below to let Gemini AI invent custom recipes for your exact pantry!
+                    </p>
+                    <button onclick="generateAIRecipes()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-herb-600 hover:bg-herb-700 text-white font-semibold text-sm transition-colors">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        <span data-i18n="generateCustomBtn">Generate Custom AI Recipes</span>
+                    </button>
+                </div>
+
+            </section>
+        </div>
+    </main>
+
+    <!-- Second Page / View: Cooked Recipes & Personal Recipe Editor -->
+    <main id="cookbook-view" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 space-y-6">
+        <!-- Cookbook Hero Banner -->
+        <section class="bg-gradient-to-br from-gray-900 via-herb-700 to-herb-600 rounded-3xl p-6 sm:p-8 text-white shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div class="max-w-2xl">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-sm text-xs font-semibold tracking-wide uppercase mb-3">
+                    <i data-lucide="award" class="w-3.5 h-3.5 text-amber-300"></i>
+                    <span data-i18n="cookbookBadge">Personal Kitchen Log & Editor</span>
+                </span>
+                <h2 class="font-display text-2xl sm:text-3xl font-extrabold tracking-tight mb-2" data-i18n="cookbookTitle">
+                    Cooked Recipes & Custom Tweaks
+                </h2>
+                <p class="text-herb-50 text-sm sm:text-base" data-i18n="cookbookSubtitle">
+                    Track every dish you have tried and completed, adjust exact ingredient portions to match your taste, and keep your custom versions ready anytime.
+                </p>
+            </div>
+            <div class="flex flex-wrap sm:flex-nowrap items-center gap-3 shrink-0">
+                <div class="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl px-4 py-3 text-center min-w-[100px]">
+                    <p id="stat-cooked-count" class="font-display text-2xl font-extrabold text-amber-300">0</p>
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-herb-50" data-i18n="statCooked">Cooked</p>
+                </div>
+                <div class="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl px-4 py-3 text-center min-w-[100px]">
+                    <p id="stat-edited-count" class="font-display text-2xl font-extrabold text-white">0</p>
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-herb-50" data-i18n="statEdited">Edited</p>
+                </div>
+                <button onclick="openCreateCustomRecipeModal()" class="px-5 py-3.5 rounded-2xl bg-terracotta-500 hover:bg-terracotta-600 text-white font-bold text-sm shadow-md transition-all flex items-center gap-2">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    <span data-i18n="newCustomRecipeBtn">New Recipe</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Sub-Filter Bar inside Cookbook -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white px-5 py-4 rounded-2xl border border-cream-200 shadow-sm">
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="setCookbookFilter('all')" id="cb-filter-all" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-herb-600 text-white transition-colors" data-i18n="cbFilterAll">
+                    All My Recipes
+                </button>
+                <button onclick="setCookbookFilter('done')" id="cb-filter-done" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-cream-100 text-gray-700 hover:bg-cream-200 transition-colors" data-i18n="cbFilterDone">
+                    ✓ Done / Cooked
+                </button>
+                <button onclick="setCookbookFilter('edited')" id="cb-filter-edited" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-cream-100 text-gray-700 hover:bg-cream-200 transition-colors" data-i18n="cbFilterEdited">
+                    ✎ Edited / Custom
+                </button>
+            </div>
+            <button onclick="switchMainView('discover')" class="inline-flex items-center gap-1.5 text-xs font-bold text-herb-600 hover:text-herb-700">
+                <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                <span data-i18n="backToDiscover">Back to Recipe Discovery</span>
+            </button>
+        </div>
+
+        <!-- Cookbook Cards Grid -->
+        <div id="cookbook-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Populated via JS -->
+        </div>
+
+        <!-- Cookbook Empty State -->
+        <div id="cookbook-empty-state" class="hidden bg-white rounded-3xl p-12 text-center border border-cream-200">
+            <div class="w-16 h-16 rounded-2xl bg-herb-50 text-herb-600 flex items-center justify-center mx-auto mb-4">
+                <i data-lucide="chef-hat" class="w-8 h-8"></i>
+            </div>
+            <h3 class="font-display font-bold text-lg text-gray-900 mb-1" data-i18n="cookbookEmptyTitle">No cooked or edited recipes yet</h3>
+            <p class="text-sm text-gray-500 max-w-md mx-auto mb-5" data-i18n="cookbookEmptyDesc">
+                Open any recipe from the Discover page and click "Mark as Done / Cooked" after trying it, or click "Edit Recipe" to customize ingredient portions!
+            </p>
+            <button onclick="switchMainView('discover')" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-herb-600 hover:bg-herb-700 text-white font-semibold text-sm transition-colors">
+                <i data-lucide="compass" class="w-4 h-4"></i>
+                <span data-i18n="browseRecipesBtn">Browse Recipes</span>
+            </button>
+        </div>
+    </main>
+
+    <!-- Recipe Detail Modal -->
+    <div id="recipe-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 sm:p-6 bg-gray-900/60 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-3xl max-h-[90vh] rounded-3xl shadow-2xl overflow-hidden flex flex-col animate-fade-in">
+            <!-- Modal Header Banner -->
+            <div id="modal-banner" class="relative h-48 sm:h-56 bg-herb-700 flex items-end p-6 text-white shrink-0">
+                <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent"></div>
+                <button onclick="closeRecipeModal()" aria-label="Close modal" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center backdrop-blur-md transition-colors z-10">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+                <div class="relative z-10 w-full">
+                    <div class="flex flex-wrap items-center gap-2 mb-2">
+                        <span id="modal-match-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-herb-500 text-white shadow-sm">
+                            95% Match
+                        </span>
+                        <span id="modal-cuisine-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-white/20 backdrop-blur-md text-white">
+                            Asian
+                        </span>
+                        <span id="modal-done-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-400 text-gray-900 hidden">
+                            ✓ Cooked / Done
+                        </span>
+                        <span id="modal-edited-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-300 text-gray-900 hidden">
+                            ✎ Edited
+                        </span>
+                        <span id="modal-source-badge" class="px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/80 text-white hidden">
+                            AI Sourced
+                        </span>
+                        <a id="modal-original-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-white text-gray-900 hover:bg-amber-100 transition-colors">
+                            <i data-lucide="external-link" class="w-3 h-3 text-rose-600"></i>
+                            <span data-i18n="originalSourceLink">Original Video / Web Link</span>
+                        </a>
+                    </div>
+                    <h2 id="modal-title" class="font-display text-2xl sm:text-3xl font-extrabold leading-tight">
+                        Recipe Title
+                    </h2>
+                </div>
+            </div>
+
+            <!-- Action Toolbar inside Recipe Modal (Mark Done + Edit Recipe) -->
+            <div class="px-6 py-3 bg-cream-100 border-b border-cream-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="toggleRecipeDoneStatus()" id="modal-toggle-done-btn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all bg-white border border-cream-200 text-gray-800 hover:border-herb-600">
+                        <i data-lucide="check-circle-2" class="w-4 h-4 text-herb-600"></i>
+                        <span id="modal-done-btn-text" data-i18n="markDoneBtn">Mark as Done / Cooked</span>
+                    </button>
+                    <button type="button" onclick="openEditRecipeModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all bg-white border border-cream-200 text-gray-800 hover:border-terracotta-500 hover:text-terracotta-600">
+                        <i data-lucide="pencil" class="w-3.5 h-3.5 text-terracotta-500"></i>
+                        <span data-i18n="editRecipeBtn">Edit Recipe & Portions</span>
+                    </button>
+                </div>
+                <span id="modal-cooked-date" class="text-[11px] font-semibold text-herb-700 hidden"></span>
+            </div>
+
+            <!-- Modal Body (Scrollable) -->
+            <div class="p-6 overflow-y-auto custom-scrollbar space-y-6 flex-1">
+                <!-- Quick Metadata Strip -->
+                <div class="grid grid-cols-4 gap-2 sm:gap-3 p-3.5 rounded-2xl bg-cream-50 border border-cream-200 text-center">
+                    <div>
+                        <p class="text-[11px] font-semibold text-gray-400 uppercase" data-i18n="prepCookTime">Cook Time</p>
+                        <p id="modal-time" class="font-display font-bold text-gray-900 text-xs sm:text-base mt-0.5">25 mins</p>
+                    </div>
+                    <div class="border-l border-cream-200">
+                        <p class="text-[11px] font-semibold text-gray-400 uppercase" data-i18n="baseServingsLabel">Base Yield</p>
+                        <p id="modal-servings" class="font-display font-bold text-gray-900 text-xs sm:text-base mt-0.5">2 servings</p>
+                    </div>
+                    <div class="border-x border-cream-200">
+                        <p class="text-[11px] font-semibold text-gray-400 uppercase" data-i18n="difficulty">Difficulty</p>
+                        <p id="modal-difficulty" class="font-display font-bold text-gray-900 text-xs sm:text-base mt-0.5">Easy</p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] font-semibold text-gray-400 uppercase" data-i18n="calories">Calories</p>
+                        <p id="modal-calories" class="font-display font-bold text-gray-900 text-xs sm:text-base mt-0.5">420 kcal</p>
+                    </div>
+                </div>
+
+                <!-- Description -->
+                <p id="modal-desc" class="text-sm sm:text-base text-gray-600 leading-relaxed"></p>
+
+                <!-- Personal Cooking Notes Box (shown if notes exist or recipe is marked Done) -->
+                <div id="modal-notes-box" class="hidden p-4 rounded-2xl bg-amber-50/80 border border-amber-200">
+                    <p class="text-xs font-bold text-amber-800 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                        <i data-lucide="notebook-pen" class="w-3.5 h-3.5"></i>
+                        <span data-i18n="chefNotesLabel">My Cooking Notes</span>
+                    </p>
+                    <p id="modal-notes-text" class="text-sm text-gray-800"></p>
+                </div>
+
+                <!-- Ingredients Checklist & Serving Scaler -->
+                <div>
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+                        <h3 class="font-display font-bold text-lg text-gray-900 flex items-center gap-2">
+                            <i data-lucide="list-checks" class="w-5 h-5 text-herb-600"></i>
+                            <span data-i18n="ingredientsHeader">Exact Ingredient Portions</span>
+                        </h3>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <!-- Interactive Serving Multiplier -->
+                            <div class="inline-flex items-center bg-cream-100 p-1 rounded-xl border border-cream-200" role="group" aria-label="Serving multiplier">
+                                <span class="text-[11px] font-bold text-gray-500 px-2" data-i18n="scaleLabel">Portion:</span>
+                                <button type="button" onclick="setServingMultiplier(1)" id="scale-btn-1" class="scale-btn px-2.5 py-1 rounded-lg text-xs font-extrabold transition-all bg-herb-600 text-white shadow-xs">1x</button>
+                                <button type="button" onclick="setServingMultiplier(2)" id="scale-btn-2" class="scale-btn px-2.5 py-1 rounded-lg text-xs font-extrabold transition-all text-gray-600 hover:text-gray-900">2x</button>
+                                <button type="button" onclick="setServingMultiplier(3)" id="scale-btn-3" class="scale-btn px-2.5 py-1 rounded-lg text-xs font-extrabold transition-all text-gray-600 hover:text-gray-900">3x</button>
+                                <button type="button" onclick="setServingMultiplier(4)" id="scale-btn-4" class="scale-btn px-2.5 py-1 rounded-lg text-xs font-extrabold transition-all text-gray-600 hover:text-gray-900">4x</button>
+                            </div>
+                            <button id="add-missing-btn" onclick="addAllMissingToShoppingList()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-terracotta-50 hover:bg-terracotta-100 text-terracotta-600 font-bold text-xs transition-colors">
+                                <i data-lucide="shopping-cart" class="w-3.5 h-3.5"></i>
+                                <span data-i18n="addMissingBtn">Add Missing Portions</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="modal-ingredients-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+
+                <!-- Step-by-Step Instructions -->
+                <div>
+                    <h3 class="font-display font-bold text-lg text-gray-900 flex items-center gap-2 mb-3">
+                        <i data-lucide="flame" class="w-5 h-5 text-terracotta-500"></i>
+                        <span data-i18n="instructionsHeader">Step-by-Step Instructions</span>
+                    </h3>
+                    <ol id="modal-steps-list" class="space-y-3">
+                        <!-- Populated via JS -->
+                    </ol>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recipe Editor Modal (Edit Existing or Create Custom Recipe) -->
+    <div id="editor-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 sm:p-6 bg-gray-900/65 backdrop-blur-sm">
+        <form onsubmit="saveEditedRecipe(event)" class="bg-white w-full max-w-3xl max-h-[92vh] rounded-3xl shadow-2xl overflow-hidden flex flex-col animate-fade-in">
+            <!-- Editor Header -->
+            <div class="px-6 py-4 bg-cream-50 border-b border-cream-200 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-terracotta-500 text-white flex items-center justify-center">
+                        <i data-lucide="file-edit" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 id="editor-modal-heading" class="font-display font-bold text-lg text-gray-900" data-i18n="editorTitle">Edit Recipe & Portions</h3>
+                        <p class="text-xs text-gray-500" data-i18n="editorSub">Customize ingredients, portions, steps, and mark your cooking status</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeEditorModal()" class="p-2 rounded-xl hover:bg-cream-200 text-gray-500 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Editor Body -->
+            <div class="p-6 overflow-y-auto custom-scrollbar space-y-5 flex-1">
+                <input type="hidden" id="edit-recipe-id">
+
+                <!-- Status Toggle inside Editor -->
+                <div class="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-herb-50 border border-herb-200">
+                    <label class="flex items-center gap-2.5 cursor-pointer">
+                        <input type="checkbox" id="edit-is-done" class="w-4 h-4 rounded text-herb-600 focus:ring-herb-500">
+                        <span class="text-sm font-bold text-herb-800" data-i18n="editorMarkDoneCheck">Mark this recipe as Done / Cooked</span>
+                    </label>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs font-semibold text-gray-600" data-i18n="editorRatingLabel">Rating:</span>
+                        <select id="edit-rating" class="px-2.5 py-1 rounded-lg bg-white border border-herb-200 text-xs font-bold text-amber-600">
+                            <option value="5">★★★★★ (5/5)</option>
+                            <option value="4">★★★★☆ (4/5)</option>
+                            <option value="3">★★★☆☆ (3/5)</option>
+                            <option value="2">★★☆☆☆ (2/5)</option>
+                            <option value="1">★☆☆☆☆ (1/5)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Title & Basic Metadata -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1" data-i18n="editTitleLabel">Recipe Title</label>
+                        <input type="text" id="edit-title" required class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-200 text-sm font-semibold focus:outline-none focus:border-herb-500">
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 mb-1" data-i18n="editTimeLabel">Time (m)</label>
+                            <input type="number" id="edit-time" min="1" max="600" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-200 text-sm font-semibold focus:outline-none focus:border-herb-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 mb-1" data-i18n="editServingsLabel">Servings</label>
+                            <input type="number" id="edit-servings" min="1" max="50" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-200 text-sm font-semibold focus:outline-none focus:border-herb-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 mb-1" data-i18n="editCalLabel">Calories</label>
+                            <input type="number" id="edit-calories" min="0" max="5000" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-200 text-sm font-semibold focus:outline-none focus:border-herb-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Description & Personal Cooking Notes -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1" data-i18n="editDescLabel">Description</label>
+                        <textarea id="edit-desc" rows="2" class="w-full px-3.5 py-2 rounded-xl bg-cream-50 border border-cream-200 text-sm focus:outline-none focus:border-herb-500"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1" data-i18n="editNotesLabel">My Cooking Notes / Tweaks</label>
+                        <textarea id="edit-notes" rows="2" data-i18n-placeholder="editNotesPlaceholder" placeholder="e.g., Used less salt, seared 1 extra minute..." class="w-full px-3.5 py-2 rounded-xl bg-amber-50/50 border border-amber-200 text-sm focus:outline-none focus:border-amber-500"></textarea>
+                    </div>
+                </div>
+
+                <!-- Editable Ingredients & Exact Portions -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-xs font-bold text-gray-800 uppercase tracking-wider" data-i18n="editIngredientsHeader">Ingredients & Exact Portions</label>
+                        <button type="button" onclick="addEditorIngredientRow()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-herb-50 hover:bg-herb-100 text-herb-700 font-bold text-xs transition-colors">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                            <span data-i18n="addIngRowBtn">Add Ingredient</span>
+                        </button>
+                    </div>
+                    <div id="edit-ingredients-container" class="space-y-2">
+                        <!-- Dynamic ingredient rows -->
+                    </div>
+                </div>
+
+                <!-- Editable Step-by-Step Instructions -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-xs font-bold text-gray-800 uppercase tracking-wider" data-i18n="editStepsHeader">Step-by-Step Instructions</label>
+                        <button type="button" onclick="addEditorStepRow()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-terracotta-50 hover:bg-terracotta-100 text-terracotta-600 font-bold text-xs transition-colors">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                            <span data-i18n="addStepRowBtn">Add Step</span>
+                        </button>
+                    </div>
+                    <div id="edit-steps-container" class="space-y-2">
+                        <!-- Dynamic step rows -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Editor Footer -->
+            <div class="px-6 py-4 bg-cream-50 border-t border-cream-200 flex items-center justify-end gap-3 shrink-0">
+                <button type="button" onclick="closeEditorModal()" class="px-4 py-2.5 rounded-xl bg-white border border-cream-200 text-gray-700 font-semibold text-sm hover:bg-cream-100 transition-colors" data-i18n="cancelBtn">
+                    Cancel
+                </button>
+                <button type="submit" class="px-6 py-2.5 rounded-xl bg-herb-600 hover:bg-herb-700 text-white font-bold text-sm shadow-md transition-colors flex items-center gap-2">
+                    <i data-lucide="save" class="w-4 h-4"></i>
+                    <span data-i18n="saveChangesBtn">Save Recipe</span>
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Shopping List Slide-Over Drawer -->
+    <div id="shopping-drawer-backdrop" onclick="toggleShoppingDrawer()" class="fixed inset-0 z-50 bg-gray-900/50 backdrop-blur-xs hidden transition-opacity"></div>
+    <aside id="shopping-drawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-md bg-white shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col">
+        <div class="p-5 border-b border-cream-200 flex items-center justify-between bg-cream-50">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-terracotta-500 text-white flex items-center justify-center">
+                    <i data-lucide="shopping-basket" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 class="font-display font-bold text-lg text-gray-900" data-i18n="shoppingListTitle">Grocery Shopping List</h3>
+                    <p class="text-xs text-gray-500" data-i18n="shoppingListSub">Missing items from your chosen recipes</p>
+                </div>
+            </div>
+            <button onclick="toggleShoppingDrawer()" class="p-2 rounded-xl hover:bg-cream-200 text-gray-500 transition-colors">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <!-- Add custom grocery item -->
+        <form onsubmit="handleAddShoppingItem(event)" class="p-4 border-b border-cream-200 flex gap-2">
+            <input type="text" id="new-shopping-input" data-i18n-placeholder="addGroceryPlaceholder" placeholder="Add grocery item..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-200 text-sm focus:outline-none focus:border-terracotta-500">
+            <button type="submit" class="px-4 py-2.5 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 text-white font-semibold text-sm transition-colors">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+            </button>
+        </form>
+
+        <!-- Shopping Items List -->
+        <div id="shopping-items-container" class="flex-1 overflow-y-auto p-4 space-y-2 custom-scrollbar">
+            <!-- Populated via JS -->
+        </div>
+
+        <!-- Drawer Footer -->
+        <div class="p-4 border-t border-cream-200 bg-cream-50 flex items-center justify-between gap-3">
+            <button onclick="copyShoppingList()" class="flex-1 py-2.5 px-4 rounded-xl bg-white border border-cream-200 hover:border-herb-500 text-gray-700 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors">
+                <i data-lucide="copy" class="w-4 h-4"></i>
+                <span data-i18n="copyListBtn">Copy List</span>
+            </button>
+            <button onclick="clearShoppingList()" class="py-2.5 px-4 rounded-xl text-terracotta-600 hover:bg-terracotta-50 font-semibold text-xs sm:text-sm transition-colors" data-i18n="clearListBtn">
+                Clear All
+            </button>
+        </div>
+    </aside>
+
+    <script>
+        // ==========================================
+        // 1. STATE & BILINGUAL DICTIONARY
+        // ==========================================
+        const STORAGE_KEYS = {
+            PANTRY: 'pantrychef_pantry_v1',
+            SHOPPING: 'pantrychef_shopping_v1',
+            LANG: 'pantrychef_lang_v1',
+            CUSTOM_RECIPES: 'pantrychef_recipes_v1'
+        };
+
+        let currentLang = localStorage.getItem(STORAGE_KEYS.LANG) || 'en'; // 'en' or 'zh'
+        let pantry = JSON.parse(localStorage.getItem(STORAGE_KEYS.PANTRY) || 'null') || ['Eggs', 'Tomatoes', 'Garlic', 'Rice', 'Soy Sauce'];
+        let shoppingList = JSON.parse(localStorage.getItem(STORAGE_KEYS.SHOPPING) || '[]');
+        let activeModalRecipe = null;
+        let currentMultiplier = 1;
+        let currentMainView = 'discover'; // 'discover' or 'cookbook'
+        let cookbookFilter = 'all'; // 'all', 'done', 'edited'
+
+        function persistState() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.PANTRY, JSON.stringify(pantry));
+                localStorage.setItem(STORAGE_KEYS.SHOPPING, JSON.stringify(shoppingList));
+                localStorage.setItem(STORAGE_KEYS.LANG, currentLang);
+                localStorage.setItem(STORAGE_KEYS.CUSTOM_RECIPES, JSON.stringify(allRecipes));
+            } catch (e) {
+                // Ignore storage quota errors
+            }
+        }
+
+        const i18n = {
+            en: {
+                tagline: "Smart Recipe Sourcing & Matcher",
+                navDiscover: "Discover",
+                navCookbook: "Cooked & Edited",
+                cookbookBadge: "Personal Kitchen Log & Editor",
+                cookbookTitle: "Cooked Recipes & Custom Tweaks",
+                cookbookSubtitle: "Track every dish you have tried and completed, adjust exact ingredient portions to match your taste, and keep your custom versions ready anytime.",
+                statCooked: "Cooked",
+                statEdited: "Edited",
+                newCustomRecipeBtn: "New Recipe",
+                cbFilterAll: "All My Recipes",
+                cbFilterDone: "✓ Done / Cooked",
+                cbFilterEdited: "✎ Edited / Custom",
+                backToDiscover: "Back to Recipe Discovery",
+                cookbookEmptyTitle: "No cooked or edited recipes yet",
+                cookbookEmptyDesc: "Open any recipe from the Discover page and click 'Mark as Done / Cooked' after trying it, or click 'Edit Recipe' to customize ingredient portions!",
+                browseRecipesBtn: "Browse Recipes",
+                markDoneBtn: "Mark as Done / Cooked",
+                unmarkDoneBtn: "✓ Cooked (Click to Undo)",
+                editRecipeBtn: "Edit Recipe & Portions",
+                chefNotesLabel: "My Cooking Notes",
+                editorTitle: "Edit Recipe & Portions",
+                editorSub: "Customize ingredients, portions, steps, and mark your cooking status",
+                editorMarkDoneCheck: "Mark this recipe as Done / Cooked",
+                editorRatingLabel: "Rating:",
+                editTitleLabel: "Recipe Title",
+                editTimeLabel: "Time (m)",
+                editServingsLabel: "Servings",
+                editCalLabel: "Calories",
+                editDescLabel: "Description",
+                editNotesLabel: "My Cooking Notes / Tweaks",
+                editNotesPlaceholder: "e.g., Used less salt, seared 1 extra minute...",
+                editIngredientsHeader: "Ingredients & Exact Portions",
+                addIngRowBtn: "Add Ingredient",
+                editStepsHeader: "Step-by-Step Instructions",
+                addStepRowBtn: "Add Step",
+                cancelBtn: "Cancel",
+                saveChangesBtn: "Save Recipe",
+                toastMarkedDone: "Marked as Done / Cooked!",
+                toastUnmarkedDone: "Removed Done status",
+                toastRecipeSaved: "Recipe & portions saved to My Cookbook!",
+                modeSearchTab: "Search Dish",
+                modeLinkTab: "Paste Video / Web / Shorts Link",
+                linkPlaceholder: "Paste YouTube, Shorts, Reels, TikTok, or Recipe Blog URL...",
+                linkNotesPlaceholder: "Optional: Paste video caption/transcript or dish name if link is private...",
+                extractLinkBtn: "Turn Link into Written Recipe",
+                originalSourceLink: "Original Video / Web Link",
+                toastLinkExtracted: "Converted link into a written recipe with exact portions!",
+                shoppingListBtn: "Shopping List",
+                aiBadge: "AI-Powered Culinary Sourcing",
+                heroTitle: "Cook smarter with what's already in your kitchen.",
+                heroSubtitle: "Add your available ingredients below to discover high-match recipes with exact ingredient portions, or search online for any dish worldwide.",
+                searchPlaceholder: "Source recipes online (e.g., 'Teriyaki Chicken', 'Carbonara', 'Mapo Tofu')...",
+                sourceBtn: "Source Online",
+                myPantry: "My Pantry",
+                clearAll: "Clear all",
+                addIngredientPlaceholder: "Add ingredient (e.g., Chicken, Onion)...",
+                selectedIngredients: "Available Ingredients",
+                quickAddStaples: "Quick-Add Common Staples",
+                preferences: "Preferences & Filters",
+                dietaryLabel: "Dietary Preference",
+                dietNone: "Any / No Restriction",
+                dietVeg: "Vegetarian",
+                dietVegan: "Vegan",
+                dietGF: "Gluten-Free",
+                dietKeto: "Keto / Low-Carb",
+                dietLowCal: "Low-Calorie (<450 kcal)",
+                cuisineLabel: "Cuisine Style",
+                cuisineAll: "All Cuisines",
+                cuisineAsian: "Asian / Chinese / Japanese",
+                cuisineItalian: "Italian & Mediterranean",
+                cuisineWestern: "American & European",
+                cuisineMexican: "Mexican & Latin",
+                maxTimeLabel: "Max Cooking Time",
+                findBestRecipesBtn: "AI Match Recipes from Pantry",
+                recommendedTitle: "Recommended Recipes For You",
+                recommendedSub: "Sorted by highest pantry ingredient match percentage with exact portions",
+                noRecipesTitle: "No matching recipes found",
+                noRecipesDesc: "Try relaxing your time or dietary filters, or click below to let Gemini AI invent custom recipes with exact portions for your pantry!",
+                generateCustomBtn: "Generate Custom AI Recipes",
+                prepCookTime: "Cook Time",
+                baseServingsLabel: "Yield",
+                difficulty: "Difficulty",
+                calories: "Calories",
+                scaleLabel: "Scale:",
+                ingredientsHeader: "Exact Ingredient Portions",
+                addMissingBtn: "Add Missing Portions",
+                instructionsHeader: "Step-by-Step Instructions",
+                shoppingListTitle: "Grocery Shopping List",
+                shoppingListSub: "Exact portions needed for your chosen recipes",
+                addGroceryPlaceholder: "Add grocery item & portion (e.g., 200g Beef)...",
+                copyListBtn: "Copy List",
+                clearListBtn: "Clear All",
+                matchLabel: "Pantry Match",
+                missingNone: "All portions ready!",
+                missingCount: "missing",
+                haveBadge: "In Pantry",
+                needBadge: "Need",
+                viewRecipe: "View Recipe",
+                emptyPantryMsg: "Your pantry is empty. Add ingredients above or click quick-add staples!",
+                emptyShoppingMsg: "Your shopping list is empty. Open any recipe to add missing ingredient portions!",
+                toastAddedPantry: "Added to pantry",
+                toastAddedShopping: "Added missing ingredient portions to shopping list",
+                toastCopied: "Shopping list with portions copied to clipboard!",
+                toastAIReady: "Fresh AI recipes with exact portions sourced!"
+            },
+            zh: {
+                tagline: "智能食譜搜尋與精準份量配對",
+                navDiscover: "探索食譜",
+                navCookbook: "已完成與編輯",
+                cookbookBadge: "個人烹飪紀錄與食譜編輯器",
+                cookbookTitle: "已試做食譜與專屬微調",
+                cookbookSubtitle: "記錄每一道您已試做完成的料理，自由修改精準食材份量與步驟，打造專屬您的私房食譜庫。",
+                statCooked: "已完成",
+                statEdited: "已編輯",
+                newCustomRecipeBtn: "新增食譜",
+                cbFilterAll: "全部我的食譜",
+                cbFilterDone: "✓ 已試做完成",
+                cbFilterEdited: "✎ 已編輯 / 自訂",
+                backToDiscover: "返回探索食譜",
+                cookbookEmptyTitle: "尚無已完成或編輯的食譜",
+                cookbookEmptyDesc: "在探索頁面點開任何食譜，試做後點擊「標記為已完成」，或點擊「編輯食譜與份量」自由調整克數與步驟！",
+                browseRecipesBtn: "前往探索食譜",
+                markDoneBtn: "標記為已完成 (Done)",
+                unmarkDoneBtn: "✓ 已完成試做（點擊取消）",
+                editRecipeBtn: "編輯食譜與份量",
+                chefNotesLabel: "我的烹飪筆記",
+                editorTitle: "編輯食譜與精準份量",
+                editorSub: "自由修改食材克數、烹飪步驟，並記錄試做完成狀態",
+                editorMarkDoneCheck: "將此食譜標記為「已完成 / 已試做」",
+                editorRatingLabel: "評分：",
+                editTitleLabel: "食譜名稱",
+                editTimeLabel: "時間 (分)",
+                editServingsLabel: "人份",
+                editCalLabel: "熱量",
+                editDescLabel: "料理簡介",
+                editNotesLabel: "我的烹飪筆記 / 調整心得",
+                editNotesPlaceholder: "例如：少放半匙鹽、多煎1分鐘更香脆...",
+                editIngredientsHeader: "食材與精準份量",
+                addIngRowBtn: "新增食材",
+                editStepsHeader: "烹飪步驟",
+                addStepRowBtn: "新增步驟",
+                cancelBtn: "取消",
+                saveChangesBtn: "儲存食譜",
+                toastMarkedDone: "已標記為完成試做！可在「已完成與編輯」頁面查看",
+                toastUnmarkedDone: "已取消完成標記",
+                toastRecipeSaved: "食譜與份量已儲存至「已完成與編輯」！",
+                modeSearchTab: "關鍵字搜尋",
+                modeLinkTab: "貼上影片 / Shorts / 網頁連結",
+                linkPlaceholder: "貼上 YouTube、Shorts、Reels、TikTok 或食譜網站連結...",
+                linkNotesPlaceholder: "選填：若為私人影片，可貼上影片簡介文字或料理名稱輔助轉換...",
+                extractLinkBtn: "轉換為文字食譜",
+                originalSourceLink: "查看原始影片 / 網頁連結",
+                toastLinkExtracted: "已成功將連結轉換為附有精準份量的文字食譜！",
+                shoppingListBtn: "購物清單",
+                aiBadge: "AI 智能食譜搜尋引擎",
+                heroTitle: "善用現有食材，精準掌握每道料理份量。",
+                heroSubtitle: "輸入家中現有食材立即配對附有精確克數與份量的食譜，或直接線上搜尋世界各地的特色料理。",
+                searchPlaceholder: "線上搜尋食譜（例如：「照燒雞」、「番茄炒蛋」、「卡邦尼意粉」）...",
+                sourceBtn: "線上搜尋",
+                myPantry: "我的食材庫",
+                clearAll: "全部清除",
+                addIngredientPlaceholder: "輸入食材（例如：雞肉、洋蔥）...",
+                selectedIngredients: "現有食材",
+                quickAddStaples: "快速加入常見食材",
+                preferences: "飲食偏好與篩選",
+                dietaryLabel: "飲食習慣",
+                dietNone: "不限 / 無特殊限制",
+                dietVeg: "蛋奶素 (Vegetarian)",
+                dietVegan: "純素 (Vegan)",
+                dietGF: "無麩質 (Gluten-Free)",
+                dietKeto: "生酮 / 低碳水",
+                dietLowCal: "低卡路里 (<450 kcal)",
+                cuisineLabel: "料理風味",
+                cuisineAll: "所有菜系",
+                cuisineAsian: "亞洲 / 中式 / 日韓料理",
+                cuisineItalian: "義式與地中海料理",
+                cuisineWestern: "歐美西式料理",
+                cuisineMexican: "墨西哥與拉丁風味",
+                maxTimeLabel: "最長烹飪時間",
+                findBestRecipesBtn: "AI 根據現有食材推薦食譜",
+                recommendedTitle: "為您推薦的精選食譜",
+                recommendedSub: "已按現有食材吻合度排序，並附有精確食材份量",
+                noRecipesTitle: "找不到符合條件的食譜",
+                noRecipesDesc: "請嘗試放寬時間或飲食篩選條件，或點擊下方按鈕讓 Gemini AI 為您生成精準份量食譜！",
+                generateCustomBtn: "AI 生成專屬食譜",
+                prepCookTime: "烹飪時間",
+                baseServingsLabel: "份量",
+                difficulty: "難度",
+                calories: "熱量",
+                scaleLabel: "份量倍率:",
+                ingredientsHeader: "精準食材份量清單",
+                addMissingBtn: "將缺漏份量加入購物清單",
+                instructionsHeader: "詳細烹飪步驟",
+                shoppingListTitle: "採購清單",
+                shoppingListSub: "食譜中缺少的精準待買食材份量",
+                addGroceryPlaceholder: "新增採購項目與份量（如：牛肉 200克）...",
+                copyListBtn: "複製清單",
+                clearListBtn: "清空清單",
+                matchLabel: "食材吻合度",
+                missingNone: "食材份量齊全！",
+                missingCount: "項缺漏",
+                haveBadge: "已有",
+                needBadge: "缺漏",
+                viewRecipe: "查看食譜",
+                emptyPantryMsg: "食材庫目前是空的，請在上方輸入或點擊常見食材！",
+                emptyShoppingMsg: "購物清單目前是空的，點擊食譜即可一鍵加入缺漏食材份量！",
+                toastAddedPantry: "已加入食材庫",
+                toastAddedShopping: "已將缺漏食材份量加入購物清單",
+                toastCopied: "附有份量的購物清單已複製到剪貼簿！",
+                toastAIReady: "已為您搜尋並匹配附有精準份量的食譜！"
+            }
+        };
+
+        // Common Pantry Staples with bilingual names
+        const commonStaples = [
+            { en: "Eggs", zh: "雞蛋" },
+            { en: "Chicken Breast", zh: "雞胸肉" },
+            { en: "Garlic", zh: "大蒜" },
+            { en: "Tomatoes", zh: "番茄" },
+            { en: "Rice", zh: "白米飯" },
+            { en: "Soy Sauce", zh: "醬油" },
+            { en: "Onion", zh: "洋蔥" },
+            { en: "Potatoes", zh: "馬鈴薯" },
+            { en: "Tofu", zh: "豆腐" },
+            { en: "Pasta", zh: "義大利麵" },
+            { en: "Spinach", zh: "菠菜" },
+            { en: "Mushrooms", zh: "蘑菇" },
+            { en: "Olive Oil", zh: "橄欖油" },
+            { en: "Ginger", zh: "生薑" }
+        ];
+
+        // Bilingual Ingredient Synonym / Alias Map for Smart Matching
+        const ingredientAliases = {
+            rice: ["rice", "white rice", "cooked white rice", "day-old white rice", "米", "白飯", "白米飯", "隔夜飯"],
+            soy_sauce: ["soy sauce", "light soy sauce", "dark soy sauce", "醬油", "生抽", "老抽"],
+            eggs: ["egg", "eggs", "蛋", "雞蛋"],
+            tomatoes: ["tomato", "tomatoes", "cherry tomatoes", "番茄", "小番茄", "西紅柿"],
+            garlic: ["garlic", "garlic cloves", "蒜", "大蒜", "蒜頭"],
+            onion: ["onion", "yellow onion", "red onion", "洋蔥"],
+            spinach: ["spinach", "baby spinach", "菠菜", "嫩菠菜"],
+            tofu: ["tofu", "silken tofu", "firm tofu", "豆腐", "嫩豆腐", "板豆腐"],
+            pasta: ["pasta", "dry pasta", "spaghetti", "penne", "義大利麵", "意粉"],
+            ginger: ["ginger", "fresh ginger", "薑", "生薑"]
+        };
+
+        // Curated Offline / Initial Rich Recipe Database with Exact Bilingual Portions
+        const defaultRecipes = [
+            {
+                id: "rec-1",
+                title_en: "Classic Tomato & Egg Stir-Fry",
+                title_zh: "家常番茄炒蛋",
+                description_en: "A comforting, savory-sweet homestyle dish featuring fluffy scrambled eggs folded into juicy, tangy glazed tomatoes over steamed rice.",
+                description_zh: "經典暖心的家常料理，滑嫩蓬鬆的炒蛋吸飽酸甜濃郁的番茄茄汁，配白飯堪稱一絕。",
+                cuisine: "Asian",
+                diet: ["Vegetarian", "Gluten-Free", "Low-Calorie"],
+                timeMinutes: 15,
+                servings: 2,
+                difficulty_en: "Easy",
+                difficulty_zh: "簡單",
+                calories: 310,
+                emoji: "🍅",
+                gradient: "from-rose-600 to-amber-600",
+                ingredients: [
+                    { name_en: "Eggs", name_zh: "雞蛋", qty: 4, unit_en: "large", unit_zh: "隻" },
+                    { name_en: "Tomatoes", name_zh: "番茄", qty: 300, unit_en: "g (3 medium)", unit_zh: "克（約3個）" },
+                    { name_en: "Garlic", name_zh: "大蒜", qty: 2, unit_en: "cloves", unit_zh: "瓣" },
+                    { name_en: "Soy Sauce", name_zh: "生抽（醬油）", qty: 1, unit_en: "tbsp (15ml)", unit_zh: "湯匙 (15毫升)" },
+                    { name_en: "Cooked White Rice", name_zh: "白米飯", qty: 300, unit_en: "g (2 bowls)", unit_zh: "克（2碗）" },
+                    { name_en: "Spring Onion", name_zh: "青蔥", qty: 2, unit_en: "stalks", unit_zh: "根" }
+                ],
+                steps_en: [
+                    "Beat 4 large eggs with a pinch of salt and 1 tbsp water until frothy.",
+                    "Cut 300g tomatoes into wedges and mince 2 cloves garlic and 2 stalks spring onions.",
+                    "Scramble the eggs in a hot oiled pan until 80% set, then remove and set aside.",
+                    "Sauté garlic and tomatoes until juicy; season with 1 tbsp soy sauce and 1/2 tsp sugar.",
+                    "Return eggs to the pan, gently fold together for 30 seconds, garnish with spring onions, and serve over 300g warm rice."
+                ],
+                steps_zh: [
+                    "將 4 隻雞蛋打入碗中，加入少許鹽與 1 湯匙清水充分打散。",
+                    "300克番茄切塊，2瓣大蒜切末，2根青蔥切成蔥花備用。",
+                    "熱鍋下油，倒入蛋液快速滑炒至八分熟後盛起備用。",
+                    "同鍋爆香蒜末，加入番茄塊翻炒至出汁軟化，加入 1 湯匙生抽與半茶匙糖調味。",
+                    "倒回炒蛋輕輕翻拌均勻，撒上蔥花即可搭配 300克白飯享用。"
+                ]
+            },
+            {
+                id: "rec-2",
+                title_en: "Golden Garlic Egg Fried Rice",
+                title_zh: "黃金蒜香蛋炒飯",
+                description_en: "Fragrant wok-fried rice coated in golden egg yolk, crispy toasted garlic chips, and umami soy glaze.",
+                description_zh: "粒粒分明的米飯裹上金黃蛋液，搭配香脆蒜片與醇厚醬油香氣，簡單卻令人回味無窮。",
+                cuisine: "Asian",
+                diet: ["Vegetarian", "Low-Calorie"],
+                timeMinutes: 15,
+                servings: 2,
+                difficulty_en: "Easy",
+                difficulty_zh: "簡單",
+                calories: 420,
+                emoji: "🍳",
+                gradient: "from-amber-600 to-yellow-600",
+                ingredients: [
+                    { name_en: "Day-Old White Rice", name_zh: "隔夜白米飯", qty: 350, unit_en: "g (2 cups)", unit_zh: "克（約2碗）" },
+                    { name_en: "Eggs", name_zh: "雞蛋", qty: 2, unit_en: "large", unit_zh: "隻" },
+                    { name_en: "Garlic", name_zh: "大蒜", qty: 4, unit_en: "cloves (20g)", unit_zh: "瓣 (20克)" },
+                    { name_en: "Soy Sauce", name_zh: "醬油", qty: 1.5, unit_en: "tbsp (22ml)", unit_zh: "湯匙 (22毫升)" },
+                    { name_en: "Cooking Oil", name_zh: "食用油", qty: 2, unit_en: "tbsp (30ml)", unit_zh: "湯匙 (30毫升)" }
+                ],
+                steps_en: [
+                    "Thinly slice 2 cloves of garlic and mince the remaining 2 cloves.",
+                    "Fry garlic slices in 2 tbsp oil over medium heat until golden and crispy; set aside.",
+                    "Add minced garlic and 2 beaten eggs to the fragrant oil, scrambling quickly.",
+                    "Toss in 350g cold day-old rice, breaking up clumps over high heat.",
+                    "Drizzle 1.5 tbsp soy sauce around the wok edge, toss well, and top with crispy garlic chips."
+                ],
+                steps_zh: [
+                    "2瓣大蒜切片，另外2瓣切成蒜末備用。",
+                    "冷油下 2湯匙食用油與蒜片，小火炸至金黃酥脆後撈起備用。",
+                    "原鍋下蒜末爆香，倒入 2隻蛋液快速炒散。",
+                    "加入 350克隔夜白米飯轉大火翻炒，將米粒壓散炒至鬆爽。",
+                    "沿鍋邊淋入 1.5湯匙醬油熗鍋，快速翻炒均勻後撒上金黃蒜片即可。"
+                ]
+            },
+            {
+                id: "rec-3",
+                title_en: "Garlic Herb Chicken & Roasted Tomatoes",
+                title_zh: "蒜香煎雞胸佐烤番茄",
+                description_en: "Juicy pan-seared chicken breast basted in garlic olive oil with blistered cherry tomatoes and fresh spinach.",
+                description_zh: "外焦裡嫩的香煎雞胸肉，佐以爆汁烤番茄與鮮嫩菠菜，高蛋白又低負擔的健康首選。",
+                cuisine: "Italian",
+                diet: ["Gluten-Free", "Keto", "Low-Calorie"],
+                timeMinutes: 25,
+                servings: 2,
+                difficulty_en: "Easy",
+                difficulty_zh: "簡單",
+                calories: 380,
+                emoji: "🍗",
+                gradient: "from-emerald-700 to-teal-600",
+                ingredients: [
+                    { name_en: "Chicken Breast", name_zh: "雞胸肉", qty: 300, unit_en: "g", unit_zh: "克" },
+                    { name_en: "Tomatoes", name_zh: "小番茄", qty: 200, unit_en: "g", unit_zh: "克" },
+                    { name_en: "Garlic", name_zh: "大蒜", qty: 3, unit_en: "cloves", unit_zh: "瓣" },
+                    { name_en: "Olive Oil", name_zh: "橄欖油", qty: 2, unit_en: "tbsp (30ml)", unit_zh: "湯匙 (30毫升)" },
+                    { name_en: "Baby Spinach", name_zh: "嫩菠菜", qty: 80, unit_en: "g (2 cups)", unit_zh: "克" }
+                ],
+                steps_en: [
+                    "Season 300g chicken breasts with salt, black pepper, and 3 cloves minced garlic.",
+                    "Heat 2 tbsp olive oil in a skillet over medium-high heat and sear chicken for 5 minutes per side.",
+                    "Add 200g halved tomatoes to the pan during the last 4 minutes until blistered.",
+                    "Toss in 80g fresh spinach until just wilted, spooning pan juices over the chicken."
+                ],
+                steps_zh: [
+                    "300克雞胸肉兩面抹上鹽、黑胡椒與 3瓣蒜末醃製 10 分鐘。",
+                    "平底鍋加入 2湯匙橄欖油燒熱，放入雞胸肉每面中火煎 5 分鐘至金黃熟透。",
+                    "最後 4 分鐘放入切半的 200克小番茄同煎至微焦出汁。",
+                    "起鍋前加入 80克嫩菠菜拌炒至軟化，將鍋底精華醬汁淋在雞肉上即可。"
+                ]
+            },
+            {
+                id: "rec-4",
+                title_en: "Creamy Garlic Mushroom & Spinach Pasta",
+                title_zh: "蒜香蘑菇菠菜義大利麵",
+                description_en: "Al dente pasta tossed in a rich garlic-parmesan emulsion with sautéed earthy mushrooms and baby spinach.",
+                description_zh: "彈牙義大利麵裹滿濃郁蒜香起司醬汁，搭配煎得焦香的蘑菇與嫩菠菜，餐廳級美味輕鬆上桌。",
+                cuisine: "Italian",
+                diet: ["Vegetarian"],
+                timeMinutes: 25,
+                servings: 2,
+                difficulty_en: "Medium",
+                difficulty_zh: "中等",
+                calories: 510,
+                emoji: "🍝",
+                gradient: "from-orange-600 to-amber-700",
+                ingredients: [
+                    { name_en: "Dry Pasta", name_zh: "義大利麵", qty: 200, unit_en: "g", unit_zh: "克" },
+                    { name_en: "Mushrooms", name_zh: "蘑菇", qty: 150, unit_en: "g", unit_zh: "克" },
+                    { name_en: "Garlic", name_zh: "大蒜", qty: 3, unit_en: "cloves", unit_zh: "瓣" },
+                    { name_en: "Baby Spinach", name_zh: "菠菜", qty: 60, unit_en: "g (1.5 cups)", unit_zh: "克" },
+                    { name_en: "Parmesan Cheese", name_zh: "帕瑪森起司粉", qty: 40, unit_en: "g", unit_zh: "克" },
+                    { name_en: "Olive Oil", name_zh: "橄欖油", qty: 2, unit_en: "tbsp (30ml)", unit_zh: "湯匙 (30毫升)" }
+                ],
+                steps_en: [
+                    "Boil 200g pasta in salted water until al dente; reserve 120ml (1/2 cup) of pasta cooking water.",
+                    "Sauté 150g sliced mushrooms in 2 tbsp olive oil until deeply browned, then add 3 cloves minced garlic.",
+                    "Add cooked pasta, 120ml reserved pasta water, and 40g grated cheese, tossing vigorously to create a glossy sauce.",
+                    "Fold in 60g fresh spinach until wilted and season with cracked black pepper."
+                ],
+                steps_zh: [
+                    "滾水加鹽將 200克義大利麵煮至彈牙（Al dente），保留 120毫升煮麵水。",
+                    "熱鍋下 2湯匙橄欖油將 150克切片蘑菇煎至金黃焦香，加入 3瓣蒜末炒香。",
+                    "放入煮好的義大利麵、120毫升煮麵水與 40克起司粉，快速拌炒乳化成濃郁醬汁。",
+                    "加入 60克菠菜拌炒至軟化，撒上現磨黑胡椒即可享用。"
+                ]
+            },
+            {
+                id: "rec-5",
+                title_en: "Mapo Tofu with Savory Soy Glaze",
+                title_zh: "家常香辣麻婆豆腐",
+                description_en: "Silky cubes of tofu simmered in a bold, aromatic garlic-ginger soy sauce over steaming white rice.",
+                description_zh: "滑嫩豆腐吸滿蒜薑與醬油的濃郁醬汁，香辣下飯，素食者也能輕鬆享受的經典川味。",
+                cuisine: "Asian",
+                diet: ["Vegan", "Vegetarian", "Low-Calorie"],
+                timeMinutes: 20,
+                servings: 2,
+                difficulty_en: "Easy",
+                difficulty_zh: "簡單",
+                calories: 340,
+                emoji: "🥘",
+                gradient: "from-red-700 to-orange-600",
+                ingredients: [
+                    { name_en: "Silken Tofu", name_zh: "嫩豆腐", qty: 350, unit_en: "g (1 block)", unit_zh: "克（1盒）" },
+                    { name_en: "Garlic", name_zh: "大蒜", qty: 3, unit_en: "cloves", unit_zh: "瓣" },
+                    { name_en: "Fresh Ginger", name_zh: "生薑", qty: 15, unit_en: "g (1 inch)", unit_zh: "克（約3片）" },
+                    { name_en: "Soy Sauce", name_zh: "醬油", qty: 2, unit_en: "tbsp (30ml)", unit_zh: "湯匙 (30毫升)" },
+                    { name_en: "Cooked White Rice", name_zh: "白米飯", qty: 300, unit_en: "g (2 bowls)", unit_zh: "克（2碗）" },
+                    { name_en: "Chili Bean Paste", name_zh: "辣豆瓣醬", qty: 1, unit_en: "tbsp (15g)", unit_zh: "湯匙 (15克)" }
+                ],
+                steps_en: [
+                    "Cut 350g tofu into 2cm cubes and blanch gently in salted simmering water for 2 minutes.",
+                    "Sauté 3 cloves minced garlic, 15g ginger, and 1 tbsp chili bean paste in oil until fragrant.",
+                    "Add 120ml water and 2 tbsp soy sauce, then gently slide in the drained tofu cubes.",
+                    "Simmer for 5 minutes, thicken slightly with cornstarch slurry, and serve hot over 300g rice."
+                ],
+                steps_zh: [
+                    "350克嫩豆腐切 2公分小塊，放入加鹽的微滾熱水中汆燙 2 分鐘去豆腥味。",
+                    "熱鍋下油爆香 3瓣蒜末、15克薑末與 1湯匙辣豆瓣醬，炒出紅油香氣。",
+                    "加入 120毫升清水與 2湯匙醬油煮滾，輕輕放入瀝乾的豆腐塊。",
+                    "小火煨煮 5 分鐘入味，淋少許太白粉水勾薄芡，配 300克白飯享用。"
+                ]
+            },
+            {
+                id: "rec-6",
+                title_en: "Spanish Tortilla (Potato & Onion Omelette)",
+                title_zh: "西班牙馬鈴薯洋蔥烘蛋",
+                description_en: "A hearty, golden-crusted skillet omelette packed with tender olive-oil-poached potatoes and sweet caramelized onions.",
+                description_zh: "外層金黃香酥、內裡鬆軟濕潤的經典西班牙烘蛋，滿滿綿密馬鈴薯與焦糖洋蔥香氣。",
+                cuisine: "Western",
+                diet: ["Vegetarian", "Gluten-Free"],
+                timeMinutes: 35,
+                servings: 3,
+                difficulty_en: "Medium",
+                difficulty_zh: "中等",
+                calories: 440,
+                emoji: "🥔",
+                gradient: "from-yellow-600 to-amber-700",
+                ingredients: [
+                    { name_en: "Eggs", name_zh: "雞蛋", qty: 5, unit_en: "large", unit_zh: "隻" },
+                    { name_en: "Potatoes", name_zh: "馬鈴薯", qty: 350, unit_en: "g (2 medium)", unit_zh: "克（2個）" },
+                    { name_en: "Yellow Onion", name_zh: "洋蔥", qty: 150, unit_en: "g (1 medium)", unit_zh: "克（1個）" },
+                    { name_en: "Olive Oil", name_zh: "橄欖油", qty: 45, unit_en: "ml (3 tbsp)", unit_zh: "毫升（3湯匙）" }
+                ],
+                steps_en: [
+                    "Peel and thinly slice 350g potatoes and 150g onion.",
+                    "Cook potatoes and onion gently in 45ml olive oil over medium-low heat for 15 minutes until tender.",
+                    "Beat 5 large eggs in a large bowl with salt, fold in the warm potato-onion mixture, and let rest 5 minutes.",
+                    "Pour back into a small oiled skillet, cook 5 minutes per side until golden, and slice into wedges."
+                ],
+                steps_zh: [
+                    "350克馬鈴薯去皮切成薄片，150克洋蔥切絲備用。",
+                    "平底鍋倒入 45毫升橄欖油，中小火慢煎馬鈴薯與洋蔥約 15 分鐘至軟熟。",
+                    "大碗中打散 5隻雞蛋加鹽調味，拌入微溫的馬鈴薯洋蔥靜置 5 分鐘。",
+                    "倒回抹油的小平底鍋中，兩面各小火煎約 5 分鐘至金黃定型，切塊即可。"
+                ]
+            }
+        ];
+
+        let allRecipes = (() => {
+            try {
+                const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.CUSTOM_RECIPES) || 'null');
+                if (Array.isArray(saved) && saved.length > 0) return saved;
+            } catch (e) {}
+            return defaultRecipes;
+        })();
+
+        // ==========================================
+        // 1B. PORTION FORMATTING & SCALING HELPERS
+        // ==========================================
+        function formatScaledQuantity(qty, multiplier = 1) {
+            if (typeof qty !== 'number' || isNaN(qty)) return '';
+            const val = Math.round(qty * multiplier * 100) / 100;
+            return Number.isInteger(val) ? String(val) : String(val);
+        }
+
+        function getFormattedIngredientPortion(ing, lang = currentLang, multiplier = 1) {
+            const name = lang === 'zh' ? (ing.name_zh || ing.name_en) : ing.name_en;
+            // Support structured qty + unit_en/unit_zh, with fallback to legacy amount string
+            if (typeof ing.qty === 'number' && !isNaN(ing.qty)) {
+                const scaledQty = formatScaledQuantity(ing.qty, multiplier);
+                const unit = lang === 'zh' ? (ing.unit_zh || ing.unit_en || '') : (ing.unit_en || '');
+                const compactUnits = ['g', 'kg', 'ml', 'l', '克', '毫升', '公斤'];
+                const needsSpace = unit && !compactUnits.some(u => unit.toLowerCase().startsWith(u));
+                const portionStr = `${scaledQty}${needsSpace ? ' ' : ''}${unit}`.trim();
+                return {
+                    name,
+                    portion: portionStr,
+                    fullLabel: lang === 'zh' ? `${name} ${portionStr}` : `${portionStr} ${name}`
+                };
+            }
+            const fallbackAmount = ing.amount || '';
+            return {
+                name,
+                portion: fallbackAmount,
+                fullLabel: fallbackAmount ? `${fallbackAmount} ${name}` : name
+            };
+        }
+
+        // ==========================================
+        // 2. INITIALIZATION & UI RENDERING
+        // ==========================================
+        document.addEventListener('DOMContentLoaded', () => {
+            applyStaticLanguageUI();
+            lucide.createIcons();
+            populateDatalist();
+            renderPantry();
+            renderQuickStaples();
+            applyLocalFilters();
+            renderShoppingList();
+            renderCookbookView();
+        });
+
+        function switchMainView(view) {
+            currentMainView = view;
+            const discoverEl = document.getElementById('discover-view');
+            const cookbookEl = document.getElementById('cookbook-view');
+            const tabDiscover = document.getElementById('nav-tab-discover');
+            const tabCookbook = document.getElementById('nav-tab-cookbook');
+
+            if (view === 'discover') {
+                discoverEl.classList.remove('hidden');
+                cookbookEl.classList.add('hidden');
+                tabDiscover.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-white text-herb-700 shadow-xs";
+                tabCookbook.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-gray-600 hover:text-gray-900";
+                applyLocalFilters();
+            } else {
+                discoverEl.classList.add('hidden');
+                cookbookEl.classList.remove('hidden');
+                tabCookbook.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-white text-herb-700 shadow-xs";
+                tabDiscover.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-gray-600 hover:text-gray-900";
+                renderCookbookView();
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function applyStaticLanguageUI() {
+            document.getElementById('lang-label').textContent = currentLang === 'en' ? '繁體中文' : 'English';
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (i18n[currentLang][key]) {
+                    el.textContent = i18n[currentLang][key];
+                }
+            });
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                const key = el.getAttribute('data-i18n-placeholder');
+                if (i18n[currentLang][key]) {
+                    el.placeholder = i18n[currentLang][key];
+                }
+            });
+            updateTimeDisplay(document.getElementById('time-filter').value, false);
+        }
+
+        function populateDatalist() {
+            const datalist = document.getElementById('ingredient-suggestions');
+            datalist.innerHTML = commonStaples.map(item => 
+                `<option value="${currentLang === 'zh' ? item.zh : item.en}">`
+            ).join('');
+        }
+
+        function toggleLanguage() {
+            currentLang = currentLang === 'en' ? 'zh' : 'en';
+            persistState();
+            applyStaticLanguageUI();
+            populateDatalist();
+            renderPantry();
+            renderQuickStaples();
+            applyLocalFilters();
+            renderShoppingList();
+            renderCookbookView();
+            if (activeModalRecipe) {
+                openRecipeModal(activeModalRecipe.id, currentMultiplier);
+            }
+        }
+
+        function updateTimeDisplay(val, shouldFilter = true) {
+            const label = currentLang === 'zh' ? `${val} 分鐘` : `${val} mins`;
+            document.getElementById('time-display').textContent = label;
+            if (shouldFilter) applyLocalFilters();
+        }
+
+        // ==========================================
+        // 3. PANTRY MANAGEMENT
+        // ==========================================
+        function normalizeIngredientName(raw) {
+            const clean = raw.trim();
+            if (!clean) return null;
+            const lower = clean.toLowerCase();
+            // Check if matches known staple to keep clean canonical English name for matching
+            for (const staple of commonStaples) {
+                if (staple.en.toLowerCase() === lower || staple.zh === clean) {
+                    return staple.en;
+                }
+            }
+            return clean.charAt(0).toUpperCase() + clean.slice(1);
+        }
+
+        function getDisplayIngredient(canonicalName) {
+            const found = commonStaples.find(s => s.en.toLowerCase() === canonicalName.toLowerCase());
+            if (found) {
+                return currentLang === 'zh' ? found.zh : found.en;
+            }
+            return canonicalName;
+        }
+
+        function handleAddIngredient(e) {
+            e.preventDefault();
+            const input = document.getElementById('ingredient-input');
+            const normalized = normalizeIngredientName(input.value);
+            if (!normalized) return;
+
+            if (!pantry.some(p => p.toLowerCase() === normalized.toLowerCase())) {
+                pantry.push(normalized);
+                persistState();
+                showToast(`${i18n[currentLang].toastAddedPantry}: ${getDisplayIngredient(normalized)}`);
+            }
+            input.value = '';
+            renderPantry();
+            renderQuickStaples();
+            applyLocalFilters();
+        }
+
+        function toggleStaple(enName) {
+            const idx = pantry.findIndex(p => p.toLowerCase() === enName.toLowerCase());
+            if (idx > -1) {
+                pantry.splice(idx, 1);
+            } else {
+                pantry.push(enName);
+            }
+            persistState();
+            renderPantry();
+            renderQuickStaples();
+            applyLocalFilters();
+        }
+
+        function removePantryItem(index) {
+            pantry.splice(index, 1);
+            persistState();
+            renderPantry();
+            renderQuickStaples();
+            applyLocalFilters();
+        }
+
+        function clearPantry() {
+            pantry = [];
+            persistState();
+            renderPantry();
+            renderQuickStaples();
+            applyLocalFilters();
+        }
+
+        function renderPantry() {
+            const container = document.getElementById('active-pantry-list');
+            const countEl = document.getElementById('pantry-count');
+            const clearBtn = document.getElementById('clear-pantry-btn');
+
+            countEl.textContent = pantry.length;
+            clearBtn.classList.toggle('hidden', pantry.length === 0);
+
+            if (pantry.length === 0) {
+                container.innerHTML = `<p class="text-xs text-gray-400 italic py-1">${i18n[currentLang].emptyPantryMsg}</p>`;
+                return;
+            }
+
+            container.innerHTML = pantry.map((item, idx) => `
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-herb-600 text-white text-xs font-semibold shadow-xs animate-fade-in">
+                    <span>${getDisplayIngredient(item)}</span>
+                    <button onclick="removePantryItem(${idx})" aria-label="Remove" class="hover:bg-herb-700 rounded-full p-0.5 transition-colors">
+                        <i data-lucide="x" class="w-3 h-3"></i>
+                    </button>
+                </span>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function renderQuickStaples() {
+            const container = document.getElementById('quick-staples-container');
+            container.innerHTML = commonStaples.map(staple => {
+                const isSelected = pantry.some(p => p.toLowerCase() === staple.en.toLowerCase());
+                const label = currentLang === 'zh' ? staple.zh : staple.en;
+                return `
+                    <button 
+                        type="button"
+                        onclick="toggleStaple('${staple.en}')"
+                        class="px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-all ${
+                            isSelected 
+                            ? 'bg-herb-50 border-herb-500 text-herb-700 font-semibold' 
+                            : 'bg-white border-cream-200 text-gray-600 hover:border-gray-300 hover:bg-cream-50'
+                        }"
+                    >
+                        ${isSelected ? '✓ ' : '+ '}${label}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // 4. INGREDIENT MATCHING ENGINE
+        // ==========================================
+        function checkIngredientMatch(recipeIng) {
+            if (pantry.length === 0) return false;
+            const targetEn = recipeIng.name_en.toLowerCase();
+            const targetZh = (recipeIng.name_zh || '').toLowerCase();
+
+            return pantry.some(pItem => {
+                const pLower = pItem.toLowerCase();
+                if (targetEn.includes(pLower) || pLower.includes(targetEn)) return true;
+                if (targetZh && (targetZh.includes(pLower) || pLower.includes(targetZh))) return true;
+
+                // Check alias map
+                for (const [key, aliases] of Object.entries(ingredientAliases)) {
+                    const pantryMatchesGroup = aliases.some(a => pLower.includes(a) || a.includes(pLower));
+                    const targetMatchesGroup = aliases.some(a => targetEn.includes(a) || targetZh.includes(a));
+                    if (pantryMatchesGroup && targetMatchesGroup) return true;
+                }
+                return false;
+            });
+        }
+
+        function evaluateRecipeMatch(recipe) {
+            const total = recipe.ingredients.length;
+            let matchedCount = 0;
+            const detailedIngredients = recipe.ingredients.map(ing => {
+                const owned = checkIngredientMatch(ing);
+                if (owned) matchedCount++;
+                return { ...ing, owned };
+            });
+
+            const percentage = total > 0 ? Math.round((matchedCount / total) * 100) : 0;
+            const missingItems = detailedIngredients.filter(i => !i.owned);
+
+            return {
+                ...recipe,
+                matchPercentage: percentage,
+                matchedCount,
+                missingItems,
+                detailedIngredients
+            };
+        }
+
+        function applyLocalFilters() {
+            const dietVal = document.getElementById('diet-filter').value;
+            const cuisineVal = document.getElementById('cuisine-filter').value;
+            const maxTimeVal = parseInt(document.getElementById('time-filter').value, 10);
+
+            const evaluated = allRecipes
+                .map(evaluateRecipeMatch)
+                .filter(rec => {
+                    if (dietVal !== 'None' && !(rec.diet || []).includes(dietVal)) return false;
+                    if (cuisineVal !== 'All' && rec.cuisine !== cuisineVal) return false;
+                    if (maxTimeVal < 90 && rec.timeMinutes > maxTimeVal) return false;
+                    return true;
+                })
+                .sort((a, b) => b.matchPercentage - a.matchPercentage);
+
+            renderRecipesGrid(evaluated);
+        }
+
+        function renderRecipesGrid(recipes) {
+            const grid = document.getElementById('recipes-grid');
+            const emptyState = document.getElementById('empty-state');
+            const countLabel = document.getElementById('recipe-count-label');
+
+            countLabel.textContent = currentLang === 'zh' ? `${recipes.length} 道食譜` : `${recipes.length} Recipes`;
+
+            if (recipes.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            grid.innerHTML = recipes.map(rec => {
+                const title = currentLang === 'zh' ? (rec.title_zh || rec.title_en) : rec.title_en;
+                const desc = currentLang === 'zh' ? (rec.description_zh || rec.description_en) : rec.description_en;
+                const diff = currentLang === 'zh' ? (rec.difficulty_zh || rec.difficulty_en) : rec.difficulty_en;
+                const timeText = currentLang === 'zh' ? `${rec.timeMinutes} 分鐘` : `${rec.timeMinutes}m`;
+
+                // Match Badge color logic
+                let badgeStyle = "bg-gray-100 text-gray-700";
+                if (rec.matchPercentage >= 80) badgeStyle = "bg-herb-600 text-white";
+                else if (rec.matchPercentage >= 50) badgeStyle = "bg-amber-500 text-white";
+                else if (rec.matchPercentage > 0) badgeStyle = "bg-terracotta-500 text-white";
+
+                const missingCount = rec.missingItems.length;
+                const missingText = missingCount === 0 
+                    ? `<span class="text-herb-600 font-semibold flex items-center gap-1"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> ${i18n[currentLang].missingNone}</span>`
+                    : `<span class="text-terracotta-600 font-semibold">${missingCount} ${i18n[currentLang].missingCount}</span>`;
+
+                return `
+                    <article onclick="openRecipeModal('${rec.id}')" class="group bg-white rounded-3xl border border-cream-200 hover:border-herb-500 shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden flex flex-col cursor-pointer animate-fade-in">
+                        <!-- Visual Header -->
+                        <div class="relative h-40 bg-gradient-to-br ${rec.gradient || 'from-herb-700 to-herb-500'} p-5 flex flex-col justify-between text-white">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="px-3 py-1 rounded-full text-xs font-extrabold shadow-sm ${badgeStyle}">
+                                    ${rec.matchPercentage}% ${i18n[currentLang].matchLabel}
+                                </span>
+                                <div class="flex items-center gap-1.5">
+                                    ${rec.isDone ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-400 text-gray-900 text-[11px] font-extrabold shadow-xs">✓ ${currentLang === 'zh' ? '已完成' : 'Done'}</span>` : ''}
+                                    ${rec.isEdited ? `<span class="px-2.5 py-0.5 rounded-full bg-amber-300 text-gray-900 text-[11px] font-extrabold shadow-xs">✎ ${currentLang === 'zh' ? '已編輯' : 'Edited'}</span>` : ''}
+                                    ${rec.sourceUrl ? `<span class="px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-[11px] font-extrabold shadow-xs flex items-center gap-1"><i data-lucide="link-2" class="w-3 h-3"></i> ${currentLang === 'zh' ? '連結轉換' : 'From Link'}</span>` : ''}
+                                    ${rec.isAI && !rec.sourceUrl ? `<span class="px-2.5 py-0.5 rounded-full bg-black/30 backdrop-blur-md text-[11px] font-semibold flex items-center gap-1"><i data-lucide="sparkles" class="w-3 h-3 text-amber-300"></i> AI</span>` : ''}
+                                </div>
+                            </div>
+                            <div class="flex items-end justify-between">
+                                <span class="px-2.5 py-1 rounded-lg bg-black/25 backdrop-blur-xs text-xs font-semibold">
+                                    ${rec.cuisine} • ${diff}
+                                </span>
+                                <span class="text-4xl drop-shadow-md transform group-hover:scale-110 transition-transform">${rec.emoji || '🍽️'}</span>
+                            </div>
+                        </div>
+
+                        <!-- Card Content -->
+                        <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
+                            <div>
+                                <h3 class="font-display font-bold text-lg text-gray-900 group-hover:text-herb-700 transition-colors line-clamp-1 mb-1">
+                                    ${title}
+                                </h3>
+                                <p class="text-xs text-gray-500 line-clamp-2 leading-relaxed mb-3">
+                                    ${desc}
+                                </p>
+
+                                <!-- Exact Portion Ingredient Pills Preview -->
+                                <div class="flex flex-wrap gap-1.5">
+                                    ${rec.detailedIngredients.slice(0, 4).map(ing => {
+                                        const formatted = getFormattedIngredientPortion(ing, currentLang, 1);
+                                        return `
+                                            <span class="px-2 py-0.5 rounded-md text-[11px] font-medium ${
+                                                ing.owned 
+                                                ? 'bg-herb-50 text-herb-700 border border-herb-200' 
+                                                : 'bg-cream-50 text-gray-600 border border-cream-200'
+                                            }">
+                                                ${ing.owned ? '✓ ' : ''}${formatted.fullLabel}
+                                            </span>
+                                        `;
+                                    }).join('')}
+                                    ${rec.detailedIngredients.length > 4 ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-cream-100 text-gray-500">+${rec.detailedIngredients.length - 4}</span>` : ''}
+                                </div>
+                            </div>
+
+                            <!-- Card Footer -->
+                            <div class="pt-3 border-t border-cream-200 flex items-center justify-between text-xs">
+                                <div class="flex items-center gap-3 text-gray-500 font-medium">
+                                    <span class="flex items-center gap-1"><i data-lucide="clock" class="w-3.5 h-3.5"></i> ${timeText}</span>
+                                    <span class="flex items-center gap-1"><i data-lucide="users" class="w-3.5 h-3.5"></i> ${rec.servings || 2}</span>
+                                    <span>${rec.calories} kcal</span>
+                                </div>
+                                <div>${missingText}</div>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // 5. GEMINI AI RECIPE SOURCING & LINK PARSER
+        // ==========================================
+        async function fetchWithBackoff(url, options, maxRetries = 4) {
+            let delay = 1000;
+            for (let attempt = 0; attempt < maxRetries; attempt++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    return await response.json();
+                } catch (err) {
+                    if (attempt === maxRetries - 1) throw err;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        function setSourceMode(mode) {
+            const searchForm = document.getElementById('dish-search-form');
+            const linkForm = document.getElementById('link-extract-form');
+            const btnSearch = document.getElementById('mode-btn-search');
+            const btnLink = document.getElementById('mode-btn-link');
+
+            if (mode === 'link') {
+                searchForm.classList.add('hidden');
+                linkForm.classList.remove('hidden');
+                btnLink.className = "px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-herb-700 shadow-xs transition-all flex items-center gap-1.5";
+                btnSearch.className = "px-3.5 py-1.5 rounded-xl text-xs font-bold text-white/85 hover:text-white transition-all flex items-center gap-1.5";
+            } else {
+                linkForm.classList.add('hidden');
+                searchForm.classList.remove('hidden');
+                btnSearch.className = "px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-herb-700 shadow-xs transition-all flex items-center gap-1.5";
+                btnLink.className = "px-3.5 py-1.5 rounded-xl text-xs font-bold text-white/85 hover:text-white transition-all flex items-center gap-1.5";
+            }
+        }
+
+        async function handleDirectSearch(e) {
+            e.preventDefault();
+            const query = document.getElementById('online-search-input').value.trim();
+            if (!query) return;
+            await callGeminiForRecipes({ mode: 'search', query });
+        }
+
+        async function handleLinkExtract(e) {
+            e.preventDefault();
+            const urlVal = document.getElementById('recipe-link-input').value.trim();
+            const notesVal = document.getElementById('recipe-link-notes').value.trim();
+            if (!urlVal) return;
+            await extractRecipeFromLink(urlVal, notesVal);
+        }
+
+        async function extractRecipeFromLink(sourceUrl, extraContext = '') {
+            const loadingEl = document.getElementById('loading-state');
+            const gridEl = document.getElementById('recipes-grid');
+            const emptyEl = document.getElementById('empty-state');
+            const extractBtn = document.getElementById('extract-link-btn');
+
+            loadingEl.classList.remove('hidden');
+            gridEl.classList.add('hidden');
+            emptyEl.classList.add('hidden');
+            extractBtn.disabled = true;
+            extractBtn.classList.add('opacity-70');
+
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const promptText = `Analyze and transcribe the recipe from this video / YouTube Shorts / Reels / TikTok / webpage URL into a complete, well-structured written recipe:
+URL: ${sourceUrl}
+${extraContext ? `Additional caption/context provided by user: "${extraContext}"` : ''}
+
+Use Google Search to look up the title, creator, video description, or webpage contents of this exact URL so you accurately capture the dish name, exact ingredient portions (numeric qty + unit_en and unit_zh), and step-by-step written cooking instructions. Provide both English and Traditional Chinese (繁體中文).`;
+
+            const payload = {
+                contents: [{ parts: [{ text: promptText }] }],
+                tools: [{ "google_search": {} }],
+                systemInstruction: {
+                    parts: [{
+                        text: "You are a culinary transcription specialist who converts cooking videos, YouTube Shorts, social media reels, and web blog URLs into clean, structured written recipes with exact ingredient portions. Always return valid JSON matching the requested schema."
+                    }]
+                },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            title_en: { type: "STRING" },
+                            title_zh: { type: "STRING" },
+                            description_en: { type: "STRING" },
+                            description_zh: { type: "STRING" },
+                            cuisine: { type: "STRING" },
+                            diet: { type: "ARRAY", items: { type: "STRING" } },
+                            timeMinutes: { type: "INTEGER" },
+                            servings: { type: "INTEGER" },
+                            difficulty_en: { type: "STRING" },
+                            difficulty_zh: { type: "STRING" },
+                            calories: { type: "INTEGER" },
+                            emoji: { type: "STRING" },
+                            ingredients: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        name_en: { type: "STRING" },
+                                        name_zh: { type: "STRING" },
+                                        qty: { type: "NUMBER" },
+                                        unit_en: { type: "STRING" },
+                                        unit_zh: { type: "STRING" }
+                                    },
+                                    required: ["name_en", "name_zh", "qty", "unit_en", "unit_zh"]
+                                }
+                            },
+                            steps_en: { type: "ARRAY", items: { type: "STRING" } },
+                            steps_zh: { type: "ARRAY", items: { type: "STRING" } }
+                        },
+                        required: ["title_en", "title_zh", "description_en", "description_zh", "cuisine", "timeMinutes", "servings", "calories", "emoji", "ingredients", "steps_en", "steps_zh"]
+                    }
+                }
+            };
+
+            try {
+                const result = await fetchWithBackoff(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (rawJson) {
+                    const parsed = JSON.parse(rawJson);
+                    const newRecipe = {
+                        ...parsed,
+                        id: `link-${Date.now()}`,
+                        isAI: true,
+                        sourceUrl: sourceUrl,
+                        gradient: "from-rose-700 via-terracotta-600 to-amber-600"
+                    };
+
+                    allRecipes = [newRecipe, ...allRecipes];
+                    persistState();
+                    document.getElementById('recipe-link-input').value = '';
+                    document.getElementById('recipe-link-notes').value = '';
+                    showToast(i18n[currentLang].toastLinkExtracted);
+                    applyLocalFilters();
+                    openRecipeModal(newRecipe.id, 1);
+                } else {
+                    throw new Error("Could not extract recipe from link");
+                }
+            } catch (error) {
+                // Create an editable template linked to the URL so the user can still save/edit immediately
+                const fallbackId = `link-${Date.now()}`;
+                const fallbackRecipe = {
+                    id: fallbackId,
+                    title_en: extraContext || "Video / Web Imported Recipe",
+                    title_zh: extraContext || "影片 / 網頁匯入食譜",
+                    description_en: `Imported from ${sourceUrl}. Click 'Edit Recipe & Portions' to refine any steps or quantities.`,
+                    description_zh: `匯入自 ${sourceUrl}。可點擊「編輯食譜與份量」自由微調步驟與克數。`,
+                    cuisine: "Asian",
+                    diet: [],
+                    timeMinutes: 20,
+                    servings: 2,
+                    difficulty_en: "Easy",
+                    difficulty_zh: "簡單",
+                    calories: 400,
+                    emoji: "🎬",
+                    sourceUrl: sourceUrl,
+                    gradient: "from-rose-700 to-amber-600",
+                    ingredients: [
+                        { name_en: "Main Ingredient", name_zh: "主要食材", qty: 250, unit_en: "g", unit_zh: "克" }
+                    ],
+                    steps_en: ["Follow the video/article instructions and adjust seasoning to taste."],
+                    steps_zh: ["依照影片或網頁步驟烹調並依個人口味調整份量。"]
+                };
+                allRecipes = [fallbackRecipe, ...allRecipes];
+                persistState();
+                applyLocalFilters();
+                openEditRecipeModal(fallbackId);
+            } finally {
+                loadingEl.classList.add('hidden');
+                gridEl.classList.remove('hidden');
+                extractBtn.disabled = false;
+                extractBtn.classList.remove('opacity-70');
+            }
+        }
+
+        async function generateAIRecipes() {
+            await callGeminiForRecipes({ mode: 'pantry' });
+        }
+
+        async function callGeminiForRecipes({ mode, query = '' }) {
+            const loadingEl = document.getElementById('loading-state');
+            const gridEl = document.getElementById('recipes-grid');
+            const emptyEl = document.getElementById('empty-state');
+            const btn = document.getElementById('ai-generate-btn');
+
+            loadingEl.classList.remove('hidden');
+            gridEl.classList.add('hidden');
+            emptyEl.classList.add('hidden');
+            btn.disabled = true;
+            btn.classList.add('opacity-70');
+
+            const dietVal = document.getElementById('diet-filter').value;
+            const cuisineVal = document.getElementById('cuisine-filter').value;
+            const maxTimeVal = document.getElementById('time-filter').value;
+
+            const promptText = mode === 'search'
+                ? `Source 4 authentic, delicious recipes matching the search query: "${query}". Consider that the user currently has these ingredients in their pantry: [${pantry.join(', ')}]. Every single ingredient MUST include exact realistic culinary portions and measurements (numeric qty + unit_en like 'g', 'ml', 'tbsp', 'tsp', 'cloves', 'large', and unit_zh like '克', '毫升', '湯匙', '茶匙', '瓣', '隻'). Provide both English and Traditional Chinese (繁體中文) translations for titles, descriptions, ingredients, and step-by-step instructions.`
+                : `Suggest 4 creative, practical recipes that maximize the use of the user's available pantry ingredients: [${pantry.length > 0 ? pantry.join(', ') : 'Eggs, Rice, Garlic, Soy Sauce, Tomatoes'}]. Dietary restriction: ${dietVal}. Cuisine preference: ${cuisineVal}. Max cooking time: ${maxTimeVal} minutes. Every single ingredient MUST include exact realistic culinary portions and measurements (numeric qty + unit_en like 'g', 'ml', 'tbsp', 'tsp', 'cloves', 'large', and unit_zh like '克', '毫升', '湯匙', '茶匙', '瓣', '隻'). Provide both English and Traditional Chinese (繁體中文) translations for titles, descriptions, ingredients, and step-by-step instructions.`;
+
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: promptText }] }],
+                systemInstruction: {
+                    parts: [{
+                        text: "You are a world-class culinary chef and recipe sourcing assistant. Return strictly structured JSON recipes with exact numeric ingredient quantities (qty) and units (unit_en, unit_zh) such as 200g chicken breast, 2 tbsp soy sauce, 3 cloves garlic, 150ml broth. Include base servings count, clear cooking steps with portion references, realistic calorie counts per serving, and both English and Traditional Chinese text."
+                    }]
+                },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                title_en: { type: "STRING" },
+                                title_zh: { type: "STRING" },
+                                description_en: { type: "STRING" },
+                                description_zh: { type: "STRING" },
+                                cuisine: { type: "STRING", description: "One of: Asian, Italian, Western, Mexican" },
+                                diet: { type: "ARRAY", items: { type: "STRING" } },
+                                timeMinutes: { type: "INTEGER" },
+                                servings: { type: "INTEGER" },
+                                difficulty_en: { type: "STRING" },
+                                difficulty_zh: { type: "STRING" },
+                                calories: { type: "INTEGER" },
+                                emoji: { type: "STRING" },
+                                ingredients: {
+                                    type: "ARRAY",
+                                    items: {
+                                        type: "OBJECT",
+                                        properties: {
+                                            name_en: { type: "STRING" },
+                                            name_zh: { type: "STRING" },
+                                            qty: { type: "NUMBER", description: "Numeric portion amount, e.g. 200, 2, 1.5" },
+                                            unit_en: { type: "STRING", description: "Measurement unit in English, e.g. 'g', 'ml', 'tbsp', 'cloves', 'large'" },
+                                            unit_zh: { type: "STRING", description: "Measurement unit in Traditional Chinese, e.g. '克', '毫升', '湯匙', '瓣', '隻'" }
+                                        },
+                                        required: ["name_en", "name_zh", "qty", "unit_en", "unit_zh"]
+                                    }
+                                },
+                                steps_en: { type: "ARRAY", items: { type: "STRING" } },
+                                steps_zh: { type: "ARRAY", items: { type: "STRING" } }
+                            },
+                            required: ["title_en", "title_zh", "description_en", "description_zh", "cuisine", "timeMinutes", "servings", "calories", "emoji", "ingredients", "steps_en", "steps_zh"]
+                        }
+                    }
+                }
+            };
+
+            const gradients = [
+                "from-herb-700 to-emerald-600",
+                "from-terracotta-600 to-amber-600",
+                "from-amber-700 to-orange-600",
+                "from-teal-700 to-herb-600"
+            ];
+
+            try {
+                const result = await fetchWithBackoff(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (rawJson) {
+                    const parsed = JSON.parse(rawJson);
+                    const formatted = parsed.map((item, index) => ({
+                        ...item,
+                        id: `ai-${Date.now()}-${index}`,
+                        isAI: true,
+                        gradient: gradients[index % gradients.length]
+                    }));
+
+                    // Prepend new AI recipes to our recipe pool so user can inspect & filter them
+                    allRecipes = [...formatted, ...allRecipes];
+                    persistState();
+                    showToast(i18n[currentLang].toastAIReady);
+
+                    if (mode === 'search') {
+                        const evaluatedSearch = formatted.map(evaluateRecipeMatch).sort((a, b) => b.matchPercentage - a.matchPercentage);
+                        renderRecipesGrid(evaluatedSearch);
+                    } else {
+                        applyLocalFilters();
+                    }
+                } else {
+                    throw new Error("Empty AI response");
+                }
+            } catch (error) {
+                // Graceful fallback to local smart filtering if offline or API unavailable
+                applyLocalFilters();
+            } finally {
+                loadingEl.classList.add('hidden');
+                gridEl.classList.remove('hidden');
+                btn.disabled = false;
+                btn.classList.remove('opacity-70');
+            }
+        }
+
+        // ==========================================
+        // 6. RECIPE DETAIL MODAL & SERVING SCALER
+        // ==========================================
+        function setServingMultiplier(mult) {
+            currentMultiplier = mult;
+            if (activeModalRecipe) {
+                openRecipeModal(activeModalRecipe.id, mult);
+            }
+        }
+
+        function openRecipeModal(recipeId, multiplier = 1) {
+            const rawRecipe = allRecipes.find(r => r.id === recipeId);
+            if (!rawRecipe) return;
+
+            currentMultiplier = multiplier;
+            const recipe = evaluateRecipeMatch(rawRecipe);
+            activeModalRecipe = recipe;
+
+            const modal = document.getElementById('recipe-modal');
+            const banner = document.getElementById('modal-banner');
+            banner.className = `relative h-48 sm:h-56 bg-gradient-to-br ${recipe.gradient || 'from-herb-700 to-herb-500'} flex items-end p-6 text-white shrink-0`;
+
+            document.getElementById('modal-match-badge').textContent = `${recipe.matchPercentage}% ${i18n[currentLang].matchLabel}`;
+            document.getElementById('modal-cuisine-badge').textContent = recipe.cuisine;
+            document.getElementById('modal-done-badge').classList.toggle('hidden', !recipe.isDone);
+            document.getElementById('modal-edited-badge').classList.toggle('hidden', !recipe.isEdited);
+            document.getElementById('modal-source-badge').classList.toggle('hidden', !recipe.isAI || Boolean(recipe.sourceUrl));
+
+            const origLinkEl = document.getElementById('modal-original-link');
+            if (recipe.sourceUrl) {
+                origLinkEl.href = recipe.sourceUrl;
+                origLinkEl.classList.remove('hidden');
+            } else {
+                origLinkEl.classList.add('hidden');
+            }
+
+            // Update Done button styling & text
+            const doneBtn = document.getElementById('modal-toggle-done-btn');
+            const doneBtnText = document.getElementById('modal-done-btn-text');
+            const cookedDateEl = document.getElementById('modal-cooked-date');
+            if (recipe.isDone) {
+                doneBtn.className = "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all bg-herb-600 text-white shadow-xs";
+                doneBtnText.textContent = i18n[currentLang].unmarkDoneBtn;
+                if (recipe.cookedAt) {
+                    cookedDateEl.textContent = `${currentLang === 'zh' ? '試做日期：' : 'Cooked on: '}${recipe.cookedAt}`;
+                    cookedDateEl.classList.remove('hidden');
+                }
+            } else {
+                doneBtn.className = "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all bg-white border border-cream-200 text-gray-800 hover:border-herb-600";
+                doneBtnText.textContent = i18n[currentLang].markDoneBtn;
+                cookedDateEl.classList.add('hidden');
+            }
+
+            // Chef notes display
+            const notesBox = document.getElementById('modal-notes-box');
+            const notesText = document.getElementById('modal-notes-text');
+            if (recipe.notes && recipe.notes.trim()) {
+                notesText.textContent = recipe.notes;
+                notesBox.classList.remove('hidden');
+            } else {
+                notesBox.classList.add('hidden');
+            }
+
+            const baseServings = recipe.servings || 2;
+            const scaledServings = baseServings * currentMultiplier;
+            document.getElementById('modal-title').textContent = currentLang === 'zh' ? (recipe.title_zh || recipe.title_en) : recipe.title_en;
+            document.getElementById('modal-time').textContent = currentLang === 'zh' ? `${recipe.timeMinutes} 分鐘` : `${recipe.timeMinutes} mins`;
+            document.getElementById('modal-servings').textContent = currentLang === 'zh' ? `${scaledServings} 人份` : `${scaledServings} servings`;
+            document.getElementById('modal-difficulty').textContent = currentLang === 'zh' ? (recipe.difficulty_zh || recipe.difficulty_en || '簡單') : (recipe.difficulty_en || 'Easy');
+            document.getElementById('modal-calories').textContent = `${recipe.calories} kcal`;
+            document.getElementById('modal-desc').textContent = currentLang === 'zh' ? (recipe.description_zh || recipe.description_en) : recipe.description_en;
+
+            // Update scale button active state
+            [1, 2, 3, 4].forEach(m => {
+                const btn = document.getElementById(`scale-btn-${m}`);
+                if (!btn) return;
+                if (m === currentMultiplier) {
+                    btn.className = "scale-btn px-2.5 py-1 rounded-lg text-xs font-extrabold transition-all bg-herb-600 text-white shadow-xs";
+                } else {
+                    btn.className = "scale-btn px-2.5 py-1 rounded-lg text-xs font-extrabold transition-all text-gray-600 hover:text-gray-900";
+                }
+            });
+
+            // Toggle "Add Missing" button visibility
+            const addMissingBtn = document.getElementById('add-missing-btn');
+            addMissingBtn.classList.toggle('hidden', recipe.missingItems.length === 0);
+
+            // Render Ingredients Checklist with Exact Scaled Portions
+            const ingContainer = document.getElementById('modal-ingredients-list');
+            ingContainer.innerHTML = recipe.detailedIngredients.map(ing => {
+                const formatted = getFormattedIngredientPortion(ing, currentLang, currentMultiplier);
+                return `
+                    <div class="flex items-center justify-between p-3 rounded-xl border ${
+                        ing.owned 
+                        ? 'bg-herb-50/70 border-herb-200 text-gray-900' 
+                        : 'bg-terracotta-50/60 border-terracotta-200 text-gray-900'
+                    }">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                                ing.owned ? 'bg-herb-600 text-white' : 'bg-terracotta-500 text-white'
+                            }">
+                                ${ing.owned ? '✓' : '!'}
+                            </span>
+                            <div>
+                                <p class="text-sm font-semibold">${formatted.name}</p>
+                                <p class="text-xs font-bold ${ing.owned ? 'text-herb-700' : 'text-terracotta-600'}">${formatted.portion}</p>
+                            </div>
+                        </div>
+                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-md shrink-0 ${
+                            ing.owned ? 'bg-herb-100 text-herb-700' : 'bg-terracotta-100 text-terracotta-700'
+                        }">
+                            ${ing.owned ? i18n[currentLang].haveBadge : i18n[currentLang].needBadge}
+                        </span>
+                    </div>
+                `;
+            }).join('');
+
+            // Render Steps
+            const steps = currentLang === 'zh' ? (recipe.steps_zh || recipe.steps_en) : recipe.steps_en;
+            const stepsContainer = document.getElementById('modal-steps-list');
+            stepsContainer.innerHTML = steps.map((step, i) => `
+                <li class="flex gap-3.5 p-3.5 rounded-2xl bg-cream-50/80 border border-cream-200">
+                    <span class="w-7 h-7 rounded-full bg-herb-600 text-white font-display font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+                        ${i + 1}
+                    </span>
+                    <p class="text-sm text-gray-700 leading-relaxed">${step}</p>
+                </li>
+            `).join('');
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeRecipeModal() {
+            const modal = document.getElementById('recipe-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            activeModalRecipe = null;
+            currentMultiplier = 1;
+        }
+
+        // ==========================================
+        // 6B. MARK AS DONE & RECIPE EDITOR LOGIC
+        // ==========================================
+        function toggleRecipeDoneStatus(specificId = null) {
+            const targetId = specificId || (activeModalRecipe && activeModalRecipe.id);
+            if (!targetId) return;
+
+            const idx = allRecipes.findIndex(r => r.id === targetId);
+            if (idx === -1) return;
+
+            const nextDone = !allRecipes[idx].isDone;
+            allRecipes[idx].isDone = nextDone;
+            if (nextDone) {
+                allRecipes[idx].cookedAt = new Date().toLocaleDateString();
+                if (!allRecipes[idx].rating) allRecipes[idx].rating = 5;
+                showToast(i18n[currentLang].toastMarkedDone);
+            } else {
+                showToast(i18n[currentLang].toastUnmarkedDone);
+            }
+
+            persistState();
+            renderCookbookView();
+            applyLocalFilters();
+            if (activeModalRecipe && activeModalRecipe.id === targetId) {
+                openRecipeModal(targetId, currentMultiplier);
+            }
+        }
+
+        function openEditRecipeModal(specificId = null) {
+            const targetId = specificId || (activeModalRecipe && activeModalRecipe.id);
+            const recipe = allRecipes.find(r => r.id === targetId);
+            if (!recipe) return;
+
+            document.getElementById('edit-recipe-id').value = recipe.id;
+            document.getElementById('edit-is-done').checked = Boolean(recipe.isDone);
+            document.getElementById('edit-rating').value = String(recipe.rating || 5);
+            document.getElementById('edit-title').value = currentLang === 'zh' ? (recipe.title_zh || recipe.title_en) : recipe.title_en;
+            document.getElementById('edit-time').value = recipe.timeMinutes || 20;
+            document.getElementById('edit-servings').value = recipe.servings || 2;
+            document.getElementById('edit-calories').value = recipe.calories || 350;
+            document.getElementById('edit-desc').value = currentLang === 'zh' ? (recipe.description_zh || recipe.description_en) : recipe.description_en;
+            document.getElementById('edit-notes').value = recipe.notes || '';
+
+            const ingContainer = document.getElementById('edit-ingredients-container');
+            ingContainer.innerHTML = '';
+            (recipe.ingredients || []).forEach(ing => {
+                const name = currentLang === 'zh' ? (ing.name_zh || ing.name_en) : ing.name_en;
+                const unit = currentLang === 'zh' ? (ing.unit_zh || ing.unit_en || '') : (ing.unit_en || '');
+                addEditorIngredientRow(name, ing.qty ?? '', unit);
+            });
+
+            const stepsContainer = document.getElementById('edit-steps-container');
+            stepsContainer.innerHTML = '';
+            const steps = currentLang === 'zh' ? (recipe.steps_zh || recipe.steps_en) : recipe.steps_en;
+            (steps || []).forEach(step => addEditorStepRow(step));
+
+            const editorModal = document.getElementById('editor-modal');
+            editorModal.classList.remove('hidden');
+            editorModal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function openCreateCustomRecipeModal() {
+            const newId = `custom-${Date.now()}`;
+            const blankRecipe = {
+                id: newId,
+                title_en: currentLang === 'zh' ? '我的私房料理' : 'My Custom Dish',
+                title_zh: '我的私房料理',
+                description_en: '',
+                description_zh: '',
+                cuisine: 'Asian',
+                diet: [],
+                timeMinutes: 20,
+                servings: 2,
+                difficulty_en: 'Easy',
+                difficulty_zh: '簡單',
+                calories: 380,
+                emoji: '🍲',
+                gradient: 'from-herb-700 to-emerald-600',
+                isDone: true,
+                isEdited: true,
+                rating: 5,
+                ingredients: [
+                    { name_en: 'Eggs', name_zh: '雞蛋', qty: 2, unit_en: 'large', unit_zh: '隻' }
+                ],
+                steps_en: ['Prepare ingredients and cook to perfection.'],
+                steps_zh: ['準備好精準份量食材並下鍋烹調。']
+            };
+            allRecipes.unshift(blankRecipe);
+            openEditRecipeModal(newId);
+        }
+
+        function addEditorIngredientRow(name = '', qty = '', unit = '') {
+            const container = document.getElementById('edit-ingredients-container');
+            const row = document.createElement('div');
+            row.className = "grid grid-cols-12 gap-2 items-center bg-cream-50 p-2 rounded-xl border border-cream-200";
+            row.innerHTML = `
+                <input type="text" placeholder="${currentLang === 'zh' ? '食材名稱 (如: 雞胸肉)' : 'Ingredient (e.g. Chicken)'}" value="${String(name).replace(/"/g, '&quot;')}" required class="edit-ing-name col-span-5 px-2.5 py-1.5 rounded-lg bg-white border border-cream-200 text-xs font-semibold">
+                <input type="number" step="any" placeholder="${currentLang === 'zh' ? '數量' : 'Qty'}" value="${qty}" required class="edit-ing-qty col-span-3 px-2.5 py-1.5 rounded-lg bg-white border border-cream-200 text-xs font-bold text-herb-700">
+                <input type="text" placeholder="${currentLang === 'zh' ? '單位 (克/湯匙)' : 'Unit (g/tbsp)'}" value="${String(unit).replace(/"/g, '&quot;')}" required class="edit-ing-unit col-span-3 px-2.5 py-1.5 rounded-lg bg-white border border-cream-200 text-xs">
+                <button type="button" onclick="this.parentElement.remove()" class="col-span-1 flex items-center justify-center text-gray-400 hover:text-terracotta-600 p-1">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+            `;
+            container.appendChild(row);
+            lucide.createIcons();
+        }
+
+        function addEditorStepRow(stepText = '') {
+            const container = document.getElementById('edit-steps-container');
+            const row = document.createElement('div');
+            row.className = "flex items-start gap-2 bg-cream-50 p-2 rounded-xl border border-cream-200";
+            row.innerHTML = `
+                <textarea rows="2" required placeholder="${currentLang === 'zh' ? '輸入烹飪步驟...' : 'Describe cooking step...'}" class="edit-step-text flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-cream-200 text-xs">${stepText}</textarea>
+                <button type="button" onclick="this.parentElement.remove()" class="text-gray-400 hover:text-terracotta-600 p-1.5">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+            `;
+            container.appendChild(row);
+            lucide.createIcons();
+        }
+
+        function closeEditorModal() {
+            const editorModal = document.getElementById('editor-modal');
+            editorModal.classList.add('hidden');
+            editorModal.classList.remove('flex');
+        }
+
+        function saveEditedRecipe(e) {
+            e.preventDefault();
+            const id = document.getElementById('edit-recipe-id').value;
+            const idx = allRecipes.findIndex(r => r.id === id);
+            if (idx === -1) return;
+
+            const existing = allRecipes[idx];
+            const newTitle = document.getElementById('edit-title').value.trim();
+            const newDesc = document.getElementById('edit-desc').value.trim();
+            const newTime = parseInt(document.getElementById('edit-time').value, 10) || 20;
+            const newServings = parseInt(document.getElementById('edit-servings').value, 10) || 2;
+            const newCalories = parseInt(document.getElementById('edit-calories').value, 10) || 350;
+            const isDone = document.getElementById('edit-is-done').checked;
+            const rating = parseInt(document.getElementById('edit-rating').value, 10) || 5;
+            const notes = document.getElementById('edit-notes').value.trim();
+
+            const ingRows = document.querySelectorAll('#edit-ingredients-container > div');
+            const updatedIngredients = Array.from(ingRows).map(row => {
+                const nameVal = row.querySelector('.edit-ing-name').value.trim();
+                const qtyVal = parseFloat(row.querySelector('.edit-ing-qty').value) || 1;
+                const unitVal = row.querySelector('.edit-ing-unit').value.trim();
+                return {
+                    name_en: nameVal,
+                    name_zh: nameVal,
+                    qty: qtyVal,
+                    unit_en: unitVal,
+                    unit_zh: unitVal
+                };
+            });
+
+            const stepInputs = document.querySelectorAll('#edit-steps-container .edit-step-text');
+            const updatedSteps = Array.from(stepInputs).map(el => el.value.trim()).filter(Boolean);
+
+            allRecipes[idx] = {
+                ...existing,
+                title_en: currentLang === 'en' ? newTitle : (existing.title_en || newTitle),
+                title_zh: currentLang === 'zh' ? newTitle : (existing.title_zh || newTitle),
+                description_en: currentLang === 'en' ? newDesc : (existing.description_en || newDesc),
+                description_zh: currentLang === 'zh' ? newDesc : (existing.description_zh || newDesc),
+                timeMinutes: newTime,
+                servings: newServings,
+                calories: newCalories,
+                ingredients: updatedIngredients.length > 0 ? updatedIngredients : existing.ingredients,
+                steps_en: currentLang === 'en' ? updatedSteps : (existing.steps_en || updatedSteps),
+                steps_zh: currentLang === 'zh' ? updatedSteps : (existing.steps_zh || updatedSteps),
+                isDone,
+                isEdited: true,
+                rating,
+                notes,
+                cookedAt: isDone ? (existing.cookedAt || new Date().toLocaleDateString()) : existing.cookedAt
+            };
+
+            persistState();
+            closeEditorModal();
+            applyLocalFilters();
+            renderCookbookView();
+            if (activeModalRecipe && activeModalRecipe.id === id) {
+                openRecipeModal(id, currentMultiplier);
+            }
+            showToast(i18n[currentLang].toastRecipeSaved);
+        }
+
+        function setCookbookFilter(filter) {
+            cookbookFilter = filter;
+            ['all', 'done', 'edited'].forEach(f => {
+                const btn = document.getElementById(`cb-filter-${f}`);
+                if (!btn) return;
+                btn.className = f === filter
+                    ? "px-3.5 py-1.5 rounded-xl text-xs font-bold bg-herb-600 text-white transition-colors"
+                    : "px-3.5 py-1.5 rounded-xl text-xs font-bold bg-cream-100 text-gray-700 hover:bg-cream-200 transition-colors";
+            });
+            renderCookbookView();
+        }
+
+        function renderCookbookView() {
+            const doneRecipes = allRecipes.filter(r => r.isDone);
+            const editedRecipes = allRecipes.filter(r => r.isEdited);
+            const myRecipes = allRecipes.filter(r => r.isDone || r.isEdited);
+
+            const badge = document.getElementById('cooked-badge');
+            if (badge) badge.textContent = doneRecipes.length;
+            const statCooked = document.getElementById('stat-cooked-count');
+            const statEdited = document.getElementById('stat-edited-count');
+            if (statCooked) statCooked.textContent = doneRecipes.length;
+            if (statEdited) statEdited.textContent = editedRecipes.length;
+
+            let filtered = myRecipes;
+            if (cookbookFilter === 'done') filtered = doneRecipes;
+            if (cookbookFilter === 'edited') filtered = editedRecipes;
+
+            const grid = document.getElementById('cookbook-grid');
+            const emptyState = document.getElementById('cookbook-empty-state');
+            if (!grid || !emptyState) return;
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            grid.innerHTML = filtered.map(raw => {
+                const rec = evaluateRecipeMatch(raw);
+                const title = currentLang === 'zh' ? (rec.title_zh || rec.title_en) : rec.title_en;
+                const stars = '★'.repeat(rec.rating || 5) + '☆'.repeat(5 - (rec.rating || 5));
+
+                return `
+                    <article class="bg-white rounded-3xl border border-cream-200 shadow-sm hover:shadow-lg transition-all overflow-hidden flex flex-col animate-fade-in">
+                        <div onclick="openRecipeModal('${rec.id}')" class="relative h-36 bg-gradient-to-br ${rec.gradient || 'from-herb-700 to-herb-500'} p-4 flex flex-col justify-between text-white cursor-pointer">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-1.5">
+                                    ${rec.isDone ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-400 text-gray-900 text-[11px] font-extrabold">✓ ${currentLang === 'zh' ? '已完成' : 'Done'}</span>` : ''}
+                                    ${rec.isEdited ? `<span class="px-2.5 py-0.5 rounded-full bg-amber-300 text-gray-900 text-[11px] font-extrabold">✎ ${currentLang === 'zh' ? '已編輯' : 'Edited'}</span>` : ''}
+                                </div>
+                                <span class="text-xs font-bold text-amber-300 tracking-wider">${stars}</span>
+                            </div>
+                            <div class="flex items-end justify-between">
+                                <span class="text-xs font-semibold bg-black/25 px-2.5 py-1 rounded-lg">${rec.servings || 2} ${currentLang === 'zh' ? '人份' : 'servings'} • ${rec.timeMinutes}m</span>
+                                <span class="text-3xl">${rec.emoji || '🍽️'}</span>
+                            </div>
+                        </div>
+
+                        <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
+                            <div>
+                                <h3 onclick="openRecipeModal('${rec.id}')" class="font-display font-bold text-lg text-gray-900 hover:text-herb-700 cursor-pointer line-clamp-1 mb-1">
+                                    ${title}
+                                </h3>
+                                ${rec.notes ? `<p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5 mb-3 line-clamp-2">“${rec.notes}”</p>` : ''}
+                                <div class="flex flex-wrap gap-1.5">
+                                    ${rec.detailedIngredients.slice(0, 4).map(ing => {
+                                        const formatted = getFormattedIngredientPortion(ing, currentLang, 1);
+                                        return `<span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-cream-50 text-gray-700 border border-cream-200">${formatted.fullLabel}</span>`;
+                                    }).join('')}
+                                </div>
+                            </div>
+
+                            <!-- Card Quick Actions: Toggle Done & Edit Recipe -->
+                            <div class="pt-3 border-t border-cream-200 flex items-center justify-between gap-2">
+                                <button type="button" onclick="toggleRecipeDoneStatus('${rec.id}')" class="flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 ${
+                                    rec.isDone 
+                                    ? 'bg-herb-50 text-herb-700 border border-herb-200 hover:bg-herb-100' 
+                                    : 'bg-cream-100 text-gray-700 hover:bg-cream-200'
+                                }">
+                                    <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                                    <span>${rec.isDone ? (currentLang === 'zh' ? '已完成' : 'Cooked') : (currentLang === 'zh' ? '標記完成' : 'Mark Done')}</span>
+                                </button>
+                                <button type="button" onclick="openEditRecipeModal('${rec.id}')" class="flex-1 py-2 px-3 rounded-xl bg-terracotta-50 hover:bg-terracotta-100 text-terracotta-600 text-xs font-bold transition-colors flex items-center justify-center gap-1.5">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                    <span>${currentLang === 'zh' ? '編輯食譜' : 'Edit Recipe'}</span>
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // 7. SHOPPING LIST DRAWER
+        // ==========================================
+        function toggleShoppingDrawer() {
+            const drawer = document.getElementById('shopping-drawer');
+            const backdrop = document.getElementById('shopping-drawer-backdrop');
+            const isClosed = drawer.classList.contains('translate-x-full');
+
+            if (isClosed) {
+                drawer.classList.remove('translate-x-full');
+                backdrop.classList.remove('hidden');
+            } else {
+                drawer.classList.add('translate-x-full');
+                backdrop.classList.add('hidden');
+            }
+        }
+
+        function addAllMissingToShoppingList() {
+            if (!activeModalRecipe) return;
+
+            activeModalRecipe.missingItems.forEach(item => {
+                const formattedEn = getFormattedIngredientPortion(item, 'en', currentMultiplier).fullLabel;
+                const formattedZh = getFormattedIngredientPortion(item, 'zh', currentMultiplier).fullLabel;
+                if (!shoppingList.some(s => s.en.toLowerCase() === formattedEn.toLowerCase())) {
+                    shoppingList.push({ en: formattedEn, zh: formattedZh, checked: false });
+                }
+            });
+
+            persistState();
+            renderShoppingList();
+            showToast(i18n[currentLang].toastAddedShopping);
+        }
+
+        function handleAddShoppingItem(e) {
+            e.preventDefault();
+            const input = document.getElementById('new-shopping-input');
+            const val = input.value.trim();
+            if (!val) return;
+
+            shoppingList.push({ en: val, zh: val, checked: false });
+            input.value = '';
+            persistState();
+            renderShoppingList();
+        }
+
+        function toggleShoppingItem(index) {
+            shoppingList[index].checked = !shoppingList[index].checked;
+            persistState();
+            renderShoppingList();
+        }
+
+        function removeShoppingItem(index) {
+            shoppingList.splice(index, 1);
+            persistState();
+            renderShoppingList();
+        }
+
+        function clearShoppingList() {
+            shoppingList = [];
+            persistState();
+            renderShoppingList();
+        }
+
+        function copyShoppingList() {
+            if (shoppingList.length === 0) return;
+            const text = shoppingList
+                .map(item => `${item.checked ? '[x]' : '[ ]'} ${currentLang === 'zh' ? item.zh : item.en}`)
+                .join('\n');
+
+            const tempArea = document.createElement('textarea');
+            tempArea.value = text;
+            document.body.appendChild(tempArea);
+            tempArea.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempArea);
+
+            showToast(i18n[currentLang].toastCopied);
+        }
+
+        function renderShoppingList() {
+            const container = document.getElementById('shopping-items-container');
+            const badge = document.getElementById('shopping-badge');
+            const uncheckedCount = shoppingList.filter(i => !i.checked).length;
+            badge.textContent = uncheckedCount;
+
+            if (shoppingList.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 px-4">
+                        <i data-lucide="shopping-bag" class="w-10 h-10 text-gray-300 mx-auto mb-3"></i>
+                        <p class="text-sm text-gray-400">${i18n[currentLang].emptyShoppingMsg}</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = shoppingList.map((item, idx) => `
+                <div class="flex items-center justify-between p-3 rounded-xl bg-cream-50 border border-cream-200">
+                    <label class="flex items-center gap-3 cursor-pointer flex-1">
+                        <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggleShoppingItem(${idx})" class="w-4 h-4 rounded text-herb-600 focus:ring-herb-500">
+                        <span class="text-sm font-medium ${item.checked ? 'line-through text-gray-400' : 'text-gray-800'}">
+                            ${currentLang === 'zh' ? item.zh : item.en}
+                        </span>
+                    </label>
+                    <button onclick="removeShoppingItem(${idx})" class="text-gray-400 hover:text-terracotta-500 p-1">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // 8. TOAST NOTIFICATIONS
+        // ==========================================
+        function showToast(message) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = "bg-gray-900 text-white px-4 py-3 rounded-2xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 animate-fade-in pointer-events-auto";
+            toast.innerHTML = `<i data-lucide="check-circle" class="w-4 h-4 text-herb-500 shrink-0"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
